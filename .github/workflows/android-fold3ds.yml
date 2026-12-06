@@ -64,10 +64,7 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y ccache apksigner ninja-build
           yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          echo "y" | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
-            "cmake;3.30.3" \
-            "ndk;27.3.13750724" \
-            "platforms;android-37"
+          echo "y" | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "cmake;3.30.3"
 
       - name: Fetch Turnip Vulkan driver (optional Adreno bundle)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_turnip }}
