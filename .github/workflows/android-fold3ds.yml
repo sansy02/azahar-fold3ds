@@ -3,10 +3,8 @@ name: Build Android Fold 3DS APK
 on:
   push:
     branches: [fold3ds, main]
-    tags: ["v*"]
-    paths-ignore:
-      - "README.md"
-      - "docs/**"
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       bundle_turnip:
@@ -72,7 +70,7 @@ jobs:
             "platforms;android-37"
 
       - name: Fetch Turnip Vulkan driver (optional Adreno bundle)
-        if: ${{ inputs.bundle_turnip != false }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_turnip }}
         run: |
           mkdir -p src/android/app/gpu_driver
           curl -fSL -o src/android/app/gpu_driver/Turnip_Azahar_v47.zip \
