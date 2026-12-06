@@ -2,7 +2,6 @@ name: Build Android Fold 3DS APK
 
 on:
   push:
-    branches: [fold3ds, main]
     tags:
       - "v*"
   workflow_dispatch:
@@ -19,8 +18,8 @@ on:
         type: string
 
 concurrency:
-  group: android-fold3ds-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-fold3ds-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
