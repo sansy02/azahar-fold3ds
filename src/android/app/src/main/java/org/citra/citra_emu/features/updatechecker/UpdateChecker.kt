@@ -51,7 +51,7 @@ import org.json.JSONObject
  */
 object UpdateChecker {
     private const val TAG = "[UpdateChecker]"
-    private const val REPOSITORY = "rfandango/azahar-rf"
+    private const val REPOSITORY = "sansy02/azahar-fold3ds"
     private const val TIMEOUT_MS = 15_000
     private const val OWN_FILE_KEY = "update_checker_own_file"
 
@@ -318,7 +318,7 @@ object UpdateChecker {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true // a release's file redirects to GitHub's file host
-            setRequestProperty("User-Agent", "AzaharRF/${BuildConfig.GIT_VERSION} (Android)")
+            setRequestProperty("User-Agent", "AzaharFold3DS/${BuildConfig.GIT_VERSION} (Android)")
         }
 
     private fun read(url: String): String {

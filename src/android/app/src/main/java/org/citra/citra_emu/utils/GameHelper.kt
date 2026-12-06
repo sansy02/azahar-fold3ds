@@ -74,10 +74,13 @@ object GameHelper {
             if (it.isDirectory) {
                 addGamesRecursive(games, found, FileUtil.listFiles(it.uri), depth - 1)
             } else {
+                val ext = FileUtil.getExtension(it.uri)
                 // (Once, also where one of the folders lies within another)
-                if (Game.extensions.contains(FileUtil.getExtension(it.uri)) &&
-                    found.add(GameFolders.identify(it.uri))
-                ) {
+                if (Game.extensions.contains(ext) && found.add(GameFolders.identify(it.uri))) {
+                    if (listOf("cci", "zcci", "3ds", "z3ds").contains(ext)) {
+                        val nativePath = resolveNativePath(it.uri)
+                        NativeLibrary.registerCci(nativePath)
+                    }
                     games.add(
                         getGame(
                             it.uri,
@@ -86,8 +89,33 @@ object GameHelper {
                             Game.MediaType.GAME_CARD
                         )
                     )
+                } else if (listOf("cia", "zcia").contains(ext) &&
+                    found.add(GameFolders.identify(it.uri))
+                ) {
+                    val nativePath = resolveNativePath(it.uri)
+                    NativeLibrary.registerBundle(nativePath)
+                    val game = getGame(
+                        it.uri,
+                        isInstalled = false,
+                        addedToLibrary = true,
+                        Game.MediaType.SDMC
+                    )
+                    if (game.valid) {
+                        games.add(game)
+                    }
                 }
             }
+        }
+    }
+
+    private fun resolveNativePath(uri: Uri): String {
+        val filePath = uri.toString()
+        return if (BuildUtil.isGooglePlayBuild || FileUtil.isNativePath(filePath) ||
+            filePath.startsWith("!") || uri.scheme == "fd"
+        ) {
+            filePath
+        } else {
+            "!" + NativeLibrary.getNativePath(uri)
         }
     }
 
@@ -113,8 +141,17 @@ object GameHelper {
             gameInfo = GameInfo(nativePath)
         }
 
-        val valid = gameInfo.isValid()
+        var valid = gameInfo.isValid()
         if (!valid) {
+            gameInfo = null
+        }
+
+        val tidHigh = gameInfo?.getTitleID()?.shr(32)
+        if (tidHigh == 0x0004000EL || tidHigh == 0x0004008CL || // skip updates and DLCs
+            tidHigh == 0x00040030L || tidHigh == 0x00040130L || tidHigh == 0x00040138L || // skip system applets, modules and firmwares
+            tidHigh == 0x000400DBL || tidHigh == 0x0004001BL || tidHigh == 0x0004009BL // skip system archives
+        ) {
+            valid = false
             gameInfo = null
         }
 

@@ -77,13 +77,10 @@ void RebootToTitle(Core::System& system, FS::MediaType media_type, u64 title_id,
         new_path = AM::GetTitleContentPath(media_type, title_id);
     }
 
-    if (new_path.empty() || !FileUtil::Exists(new_path)) {
-        // TODO: This can happen if the requested title is not installed. Need a way to find
-        // non-installed titles in the game list.
+    if (new_path.empty()) {
         LOG_CRITICAL(Service_APT,
-                     "Failed to find title '{}' to jump to, resetting current title instead.",
-                     new_path);
-        new_path.clear();
+                     "Failed to find title '{:016X}' to jump to, resetting current title instead.",
+                     title_id);
     }
 
     std::optional<u8> mem_mode_u8;

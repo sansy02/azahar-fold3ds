@@ -1724,7 +1724,7 @@ void FS_USER::RegisterProgramInfo(u32 process_id, u64 program_id, const std::str
     }
 
     program_info_map.insert_or_assign(process_id, ProgramInfo{program_id, media_type});
-    if (media_type == MediaType::GameCard) {
+    if (media_type == MediaType::GameCard && !filepath.empty()) {
         current_gamecard_path = filepath;
     }
 }
@@ -1769,20 +1769,14 @@ ResultVal<u16> FS_USER::GetSpecialContentIndexFromGameCard(u64 title_id, Special
 
 ResultVal<u16> FS_USER::GetSpecialContentIndexFromTMD(MediaType media_type, u64 title_id,
                                                       SpecialContentType type) {
-    if (type > SpecialContentType::DLPChild) {
+    if (type > SpecialContentType::DLPChild || type == SpecialContentType::Update) {
         // TODO(B3N30): Find correct result code
         return ResultUnknown;
     }
 
-    std::string tmd_path = AM::GetTitleMetadataPath(media_type, title_id);
-
-    FileSys::TitleMetadata tmd;
-    if (tmd.Load(tmd_path) != Loader::ResultStatus::Success || type == SpecialContentType::Update) {
-        // TODO(B3N30): Find correct result code
+    if (!AM::TitleContentExists(media_type, title_id, static_cast<u16>(type) - 1, false)) {
         return ResultUnknown;
     }
-
-    // TODO(B3N30): Does real 3DS check if content exists in TMD?
 
     switch (type) {
     case SpecialContentType::Manual:

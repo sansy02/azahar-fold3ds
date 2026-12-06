@@ -49,6 +49,7 @@
 #include "core/hle/service/nfc/nfc.h"
 #include "core/hw/unique_data.h"
 #include "core/loader/loader.h"
+#include "core/loader/ncch.h"
 #include "core/savestate.h"
 #include "core/system_titles.h"
 #include "jni/android_common/android_common.h"
@@ -889,6 +890,38 @@ void Java_org_citra_citra_1emu_NativeLibrary_uninstallSystemFiles(JNIEnv* env,
                                                                   jboolean old3ds) {
     Core::UninstallSystemFiles(old3ds ? Core::SystemTitleSet::Old3ds
                                       : Core::SystemTitleSet::New3ds);
+}
+
+jobject Java_org_citra_citra_1emu_NativeLibrary_downloadTitleFromNus([[maybe_unused]] JNIEnv* env,
+                                                                     [[maybe_unused]] jobject obj,
+                                                                     jlong title) {
+    const auto title_id = static_cast<u64>(title);
+    Service::AM::InstallStatus status = Service::AM::InstallFromNus(title_id);
+    return IDCache::GetJavaCiaInstallStatus(status);
+}
+
+jstring Java_org_citra_citra_1emu_NativeLibrary_getProgramId(JNIEnv* env,
+                                                             [[maybe_unused]] jobject obj) {
+    return ToJString(env, Loader::getProgramId());
+}
+
+void Java_org_citra_citra_1emu_NativeLibrary_resetProgramId([[maybe_unused]] JNIEnv* env,
+                                                            [[maybe_unused]] jobject obj) {
+    Loader::resetProgramId();
+}
+
+jboolean Java_org_citra_citra_1emu_NativeLibrary_registerBundle(JNIEnv* env,
+                                                                [[maybe_unused]] jobject obj,
+                                                                jstring j_file) {
+    std::string filepath = GetJString(env, j_file);
+    return static_cast<jboolean>(Service::AM::getGlobalCiaHandler()->RegisterBundle(filepath));
+}
+
+jboolean Java_org_citra_citra_1emu_NativeLibrary_registerCci(JNIEnv* env,
+                                                             [[maybe_unused]] jobject obj,
+                                                             jstring j_file) {
+    std::string filepath = GetJString(env, j_file);
+    return static_cast<jboolean>(Service::AM::getGlobalCciHandler()->RegisterCci(filepath));
 }
 
 [[maybe_unused]] static bool CheckKgslPresent() {

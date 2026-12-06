@@ -292,6 +292,16 @@ object NativeLibrary {
 
     external fun uninstallSystemFiles(old3DS: Boolean)
 
+    external fun downloadTitleFromNus(title: Long): InstallStatus
+
+    external fun getProgramId(): String
+
+    external fun resetProgramId()
+
+    external fun registerBundle(path: String?): Boolean
+
+    external fun registerCci(path: String?): Boolean
+
     external fun isFullConsoleLinked(): Boolean
 
     external fun unlinkConsole()
@@ -869,7 +879,11 @@ object NativeLibrary {
                 "NativeLibrary",
                 "Successfully resolved URI of type PRIMARY: $uri)"
             )
-            return primaryStoragePath + dirSep + virtualPath
+            return if (virtualPath.startsWith(primaryStoragePath)) {
+                virtualPath
+            } else {
+                primaryStoragePath + dirSep + virtualPath
+            }
         } else if (uriString // Path is likely located in the /Download folder
                 .startsWith("content://com.android.providers.downloads.documents/document/msf")
         ) {
@@ -899,7 +913,11 @@ object NativeLibrary {
                 "NativeLibrary",
                 "Successfully resolved URI of type DOWNLOAD with fileName '$fileName': $uri)"
             )
-            return downloadsPath + dirSep + fileName
+            return if (fileName.startsWith(downloadsPath)) {
+                fileName
+            } else {
+                downloadsPath + dirSep + fileName
+            }
         } else { // Path is probably located on a removable storage device
             val storageIdString = pathSegment.substringBefore(":")
             val removablePath = RemovableStorageHelper.getRemovableStoragePath(
@@ -918,7 +936,11 @@ object NativeLibrary {
                 "NativeLibrary",
                 "Successfully resolved URI of type EXTERNAL: $uri)"
             )
-            return removablePath + dirSep + virtualPath
+            return if (virtualPath.startsWith(removablePath)) {
+                virtualPath
+            } else {
+                removablePath + dirSep + virtualPath
+            }
         }
     }
 

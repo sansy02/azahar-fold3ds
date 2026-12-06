@@ -1,0 +1,136 @@
+name: Build Android Fold 3DS APK
+
+on:
+  push:
+    branches: [fold3ds, main]
+    tags: ["v*"]
+    paths-ignore:
+      - "README.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      bundle_turnip:
+        description: "Bundle Turnip Vulkan driver for Adreno GPUs"
+        required: false
+        default: true
+        type: boolean
+      release_tag:
+        description: "Optional GitHub Release tag (e.g. v0.1.0-alpha) to publish APK"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: android-fold3ds-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
+      CCACHE_MAXSIZE: 4G
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore ccache and Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ${{ env.CCACHE_DIR }}
+          key: android-fold3ds-arm64-${{ hashFiles('CMakeLists.txt', 'src/android/app/build.gradle.kts') }}-${{ github.sha }}
+          restore-keys: |
+            android-fold3ds-arm64-${{ hashFiles('CMakeLists.txt', 'src/android/app/build.gradle.kts') }}-
+            android-fold3ds-arm64-
+
+      - name: Install build tools and Android SDK components
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ccache apksigner ninja-build
+          yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          echo "y" | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+            "cmake;3.30.3" \
+            "ndk;27.3.13750724" \
+            "platforms;android-37"
+
+      - name: Fetch Turnip Vulkan driver (optional Adreno bundle)
+        if: ${{ inputs.bundle_turnip != false }}
+        run: |
+          mkdir -p src/android/app/gpu_driver
+          curl -fSL -o src/android/app/gpu_driver/Turnip_Azahar_v47.zip \
+            https://github.com/rfandango/azahar-rf/releases/download/turnip-v47/Turnip_Azahar_v47.zip \
+            || echo "Warning: Could not download Turnip driver; building without bundled driver."
+
+      - name: Build Vanilla Release APK (arm64-v8a)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          export NDK_CCACHE=$(which ccache)
+          if [ -n "${ANDROID_KEYSTORE_B64}" ]; then
+            export ANDROID_KEYSTORE_FILE="${GITHUB_WORKSPACE}/ks.jks"
+            printf '%s' "${ANDROID_KEYSTORE_B64}" | base64 --decode > "${ANDROID_KEYSTORE_FILE}"
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            export GIT_TAG_NAME="${GITHUB_REF_NAME}"
+          elif [ -n "${{ inputs.release_tag }}" ]; then
+            export GIT_TAG_NAME="${{ inputs.release_tag }}"
+          fi
+
+          cd src/android
+          chmod +x ./gradlew
+          ./gradlew assembleVanillaRelease -PabiFilter=arm64-v8a --no-daemon
+
+          ccache -s || true
+          if [ -n "${ANDROID_KEYSTORE_FILE}" ] && [ -f "${ANDROID_KEYSTORE_FILE}" ]; then
+            rm -f "${ANDROID_KEYSTORE_FILE}"
+          fi
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p dist-apk
+          APK_SRC=$(find src/android/app/build/outputs/apk/vanilla/release -name "*.apk" | head -n 1)
+          echo "Built APK: ${APK_SRC}"
+          VERSION_TAG="${GITHUB_REF_NAME}"
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            VERSION_TAG="${{ inputs.release_tag }}"
+          fi
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          cp "${APK_SRC}" "dist-apk/Azahar-Fold3DS-${VERSION_TAG}-${SHORT_SHA}-arm64.apk"
+          ls -lh dist-apk/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Azahar-Fold3DS-arm64-apk
+          path: dist-apk/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: Azahar Fold 3DS ${{ inputs.release_tag || github.ref_name }}
+          prerelease: true
+          generate_release_notes: true
+          files: dist-apk/*.apk

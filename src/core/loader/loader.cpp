@@ -11,6 +11,7 @@
 #include "common/tar_file.h"
 #include "common/zstd_compression.h"
 #include "core/core.h"
+#include "core/file_sys/cia_container.h"
 #include "core/hle/kernel/process.h"
 #include "core/hle/service/am/am.h"
 #include "core/loader/3dsx.h"
@@ -53,7 +54,8 @@ FileType GuessFromExtension(const std::string& extension_) {
     if (extension == ".elf" || extension == ".axf")
         return FileType::ELF;
 
-    if (extension == ".cci" || extension == ".zcci" || extension == ".bcci" || extension == ".3ds")
+    if (extension == ".cci" || extension == ".zcci" || extension == ".bcci" || extension == ".3ds" ||
+        extension == ".z3ds")
         return FileType::CCI;
 
     if (extension == ".cxi" || extension == ".app" || extension == ".zcxi" || extension == ".bcxi")
@@ -154,6 +156,28 @@ std::unique_ptr<AppLoader> GetLoader(const std::string& filename) {
         filename.starts_with("articinin://")) {
         return GetFileLoader(Core::System::GetInstance(), FileUtil::IOFile(), FileType::ARTIC,
                              filename, "");
+    }
+
+    // Load CIA / ZCIA files directly via the global CIA handler when registered
+    if (filename.ends_with(".cia") || filename.ends_with(".zcia")) {
+        FileSys::CIAContainer ciac;
+        std::unique_ptr<FileUtil::IOFileBase> cia_in_file =
+            std::make_unique<FileUtil::IOFile>(filename, "rb");
+
+        if (FileUtil::Z3DSReadIOFile::GetUnderlyingFileMagic(cia_in_file.get()) != std::nullopt) {
+            cia_in_file = std::make_unique<FileUtil::Z3DSReadIOFile>(std::move(cia_in_file));
+        }
+
+        if (ciac.Load(std::move(cia_in_file)) == Loader::ResultStatus::Success) {
+            const u64 title_id = ciac.GetTitleMetadata().GetTitleID();
+            const Service::FS::MediaType media_type = Service::AM::GetTitleMediaType(title_id);
+            if (Service::AM::getGlobalCiaHandler()->HasTitle(title_id, media_type, 0)) {
+                auto ciaFile =
+                    Service::AM::getGlobalCiaHandler()->OpenContentFile(title_id, media_type, 0);
+                return std::make_unique<Loader::AppLoader_NCCH>(Core::System::GetInstance(),
+                                                                std::move(*ciaFile));
+            }
+        }
     }
 
     FileUtil::IOFile file(filename, "rb");

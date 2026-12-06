@@ -40,6 +40,15 @@ namespace Loader {
 using namespace Common::Literals;
 static constexpr u64 UPDATE_TID_HIGH = 0x0004000e00000000;
 static constexpr u64 DLP_CHILD_TID_HIGH = 0x0004000100000000;
+static std::string g_program_id;
+
+std::string getProgramId() {
+    return g_program_id;
+}
+
+void resetProgramId() {
+    g_program_id.clear();
+}
 
 AppLoader_NCCH::~AppLoader_NCCH() {}
 
@@ -370,6 +379,12 @@ ResultStatus AppLoader_NCCH::OpenUpdateNCCH() {
                     result = open_update(bundle_cia_handler->OpenContentFile(
                         update_tid, Service::FS::MediaType::SDMC, 0));
                 }
+            } else {
+                if (Service::AM::getGlobalCiaHandler()->HasTitle(
+                        update_tid, Service::FS::MediaType::SDMC, 0)) {
+                    result = open_update(Service::AM::getGlobalCiaHandler()->OpenContentFile(
+                        update_tid, Service::FS::MediaType::SDMC, 0));
+                }
             }
         }
     }
@@ -389,6 +404,7 @@ ResultStatus AppLoader_NCCH::Load(std::shared_ptr<Kernel::Process>& process) {
 
     ReadProgramId(ncch_program_id);
     std::string program_id{fmt::format("{:016X}", ncch_program_id)};
+    g_program_id = program_id;
 
     LOG_INFO(Loader, "Program ID: {}", program_id);
 

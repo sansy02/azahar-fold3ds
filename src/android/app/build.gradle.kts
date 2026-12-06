@@ -21,7 +21,11 @@ plugins {
  * next 680 years.
  */
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
-val abiFilter = listOf("arm64-v8a", "x86_64")
+val abiFilter = (project.findProperty("abiFilter") as? String)
+    ?.split(",")
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() }
+    ?: listOf("arm64-v8a")
 
 val downloadedJniLibsPath = "${layout.buildDirectory.get().asFile.path}/downloadedJniLibs"
 
@@ -219,10 +223,9 @@ android {
         register("vanilla") {
             isDefault = true
             dimension = "version"
-            versionNameSuffix = "-vanilla"
-            // This is a personal fork: a package name of its own, so that it installs alongside
-            // Azahar (org.azahar_emu.azahar). Its name is in src/vanilla/res.
-            applicationId = "io.github.rfandango.azahar"
+            versionNameSuffix = "-fold3ds"
+            // Coexists alongside official Azahar, Azahar RF, and AzaharPlus.
+            applicationId = "io.github.sansy02.azahar.fold3ds"
         }
         register("googlePlay") {
             dimension = "version"
@@ -312,6 +315,7 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("androidx.slidingpanelayout:slidingpanelayout:1.2.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.window:window:1.3.0")
     implementation("androidx.work:work-runtime:2.9.1")
     implementation("com.google.android.material:material:1.9.0")
     implementation("info.debatty:java-string-similarity:2.0.0")

@@ -16,12 +16,22 @@ class BundleCIAHandler;
 
 namespace Loader {
 
+std::string getProgramId();
+void resetProgramId();
+
 /// Loads an NCCH file (e.g. from a CCI, or the first NCCH in a CXI)
 class AppLoader_NCCH final : public AppLoader {
 public:
     AppLoader_NCCH(Core::System& system_, FileUtil::IOFile&& file, const std::string& filepath)
         : AppLoader(system_, std::move(file)), base_ncch(filepath), overlay_ncch(&base_ncch),
           filepath(filepath) {
+        filetype = IdentifyType(this->file.get());
+        this->file.reset();
+    }
+
+    AppLoader_NCCH(Core::System& system_, FileUtil::IOFileBase&& file)
+        : AppLoader(system_, std::move(file)), base_ncch(&file), overlay_ncch(&base_ncch),
+          filepath("") {
         filetype = IdentifyType(this->file.get());
         this->file.reset();
     }

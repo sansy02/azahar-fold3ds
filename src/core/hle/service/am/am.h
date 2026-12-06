@@ -130,6 +130,7 @@ using ProgressCallback = void(std::size_t, std::size_t);
 class NCCHCryptoFile final {
 public:
     NCCHCryptoFile(const std::string& out_file, bool encrypted_content);
+    NCCHCryptoFile(const std::string& out_file, bool encrypted_content, bool compress);
 
     void Write(const u8* buffer, std::size_t length);
     bool IsError() {
@@ -270,7 +271,7 @@ public:
     void AuthorizeDecryptionFromHLE();
 
     bool SignatureChecksEnabed() const {
-        return do_signature_checks;
+        return false;
     }
 
     Result VerifyContent(u16 content_index);
@@ -461,6 +462,34 @@ private:
     std::vector<FileSys::CIAContainer> cia_containers;
 };
 
+BundleCIAHandler* getGlobalCiaHandler();
+
+struct CciContainer {
+    u64 tid;
+    std::string filepath;
+    FileSys::Ticket ticket;
+    FileSys::TitleMetadata tmd;
+};
+
+class CciHandler {
+public:
+    CciHandler();
+
+    bool RegisterCci(const std::string& filename);
+
+    bool HasTitle(u64 title_id) const;
+
+    const FileSys::Ticket* GetTicket(u64 title_id) const;
+
+    const FileSys::TitleMetadata* GetTitleMetadata(u64 title_id) const;
+
+    std::unique_ptr<FileUtil::IOFileBase> OpenContentFile(u64 title_id, u64 content_index) const;
+
+    std::vector<CciContainer> cci_containers;
+};
+
+CciHandler* getGlobalCciHandler();
+
 /**
  * Installs a CIA file from a specified file path.
  * @param path file path of the CIA file to install
@@ -481,6 +510,14 @@ InstallStatus CheckCIAToInstall(const std::string& path, bool& is_compressed, bo
  * Get CIA metadata information from file.
  */
 ResultVal<std::pair<TitleInfo, std::unique_ptr<Loader::SMDH>>> GetCIAInfos(const std::string& path);
+
+/**
+ * Downloads and installs a title from the Nintendo Update Service (NUS).
+ * @param title_id the title_id to download
+ * @param version optional title version (-1 for latest)
+ * @returns whether the install was successful or error code
+ */
+InstallStatus InstallFromNus(u64 title_id, int version = -1);
 
 /**
  * Get the update title ID for a title
@@ -539,7 +576,7 @@ std::unique_ptr<FileUtil::IOFileBase> GetTitleContent(Service::FS::MediaType med
  * @returns string path to the .app file
  */
 std::string GetTitleContentPath(FS::MediaType media_type, u64 tid, std::size_t index = 0,
-                                bool update = false);
+                                bool update = false, bool includeHandlers = true);
 
 /**
  * Get the folder for a title's installed content.
