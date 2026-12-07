@@ -204,7 +204,7 @@ data class Fold3DSGeometry(
             val hingeHeight = (h * 0.024f).coerceIn(14f * dp, 24f * dp)
 
             val hingeCenterY = if (isHorizontalFold && foldBounds != null &&
-                foldBounds.centerY() in (h * 0.36f)..(h * 0.60f)
+                foldBounds.centerY().toFloat() in (h * 0.36f)..(h * 0.60f)
             ) {
                 foldBounds.centerY().toFloat()
             } else {
