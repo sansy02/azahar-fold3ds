@@ -900,8 +900,8 @@
     <string name="fold3ds_orient_landscape">横屏翻盖</string>
     <string name="fold3ds_settings_controls_section">虚拟实体按键调校</string>
     <string name="fold3ds_settings_show_c_stick">显示 New 3DS 右侧 C-Stick 小摇杆</string>
-    <string name="fold3ds_settings_show_zl_zr">在顶部肩键下方显示 ZL / ZR 扩展区</string>
-    <string name="fold3ds_settings_shoulder_scale">顶部 L/R 触控区大小：%1$d%%</string>
+    <string name="fold3ds_settings_show_zl_zr">在转轴 L/R 上方显示 ZL / ZR 扩展区</string>
+    <string name="fold3ds_settings_shoulder_scale">转轴 L/R 触控区大小：%1$d%%</string>
     <string name="fold3ds_settings_controls_scale">机身实体按键缩放：%1$d%%</string>
     <string name="fold3ds_settings_haptics_section">Z Fold7 线性马达触感调校</string>
     <string name="fold3ds_settings_haptic_enable">开启真实按键触感震动</string>
@@ -918,5 +918,56 @@
     <string name="fold3ds_quick_send_real_home">发送真实 3DS HOME 键信号</string>
     <string name="fold3ds_quick_full_drawer">打开完整模拟器侧边菜单</string>
     <string name="fold3ds_quick_exit_to_home">退出游戏并返回 3DS 桌面</string>
+
+    <!-- v0.3.0 原生 3DS 中文主菜单融合、转轴 L/R 与默认 4× 分辨率 -->
+    <string name="fold3ds_shell_btn_menu">功能</string>
+    <string name="fold3ds_shell_btn_games">卡带</string>
+    <string name="fold3ds_region_chn_label">中国大陆 CHN · 简体中文</string>
+    <string name="fold3ds_region_twn_label">中国港台 TWN · 繁体中文</string>
+    <string name="fold3ds_real_home_title_with_region">真实 3DS 原生主菜单（%1$s）</string>
+    <string name="fold3ds_settings_home_res_section">3DS 原生主菜单分辨率（默认 4× 高清）</string>
+    <string name="fold3ds_aes_keys_missing">缺少 AES 密钥文件，请先前往“下载官方系统文件”页面查看配置指引。</string>
+    <string name="fold3ds_res_applied_toast">已切换为 %1$d× 内部分辨率</string>
+    <string name="fold3ds_sys_download_ready_title">中文 3DS 官方系统已就绪</string>
+    <string name="fold3ds_sys_download_ready_msg">已安装官方 3DS 原生主菜单（%1$s），默认 4× 高清分辨率，是否立即进入？</string>
+
+    <string name="fold3ds_fusion_title">3DS 融合功能中控台</string>
+    <string name="fold3ds_fusion_status_home">正在运行：%1$s · %2$d× 高清</string>
+    <string name="fold3ds_fusion_status_game">正在游玩：%1$s · %2$d×</string>
+    <string name="fold3ds_fusion_res_label">当前内部分辨率</string>
+    <string name="fold3ds_fusion_res_label_home">3DS 原生主菜单内部分辨率（默认 4×）</string>
+    <string name="fold3ds_fusion_chinese_tip">当前尚未安装官方简体中文 3DS 系统，点右侧可一键下载 CHN 中文主菜单。</string>
+    <string name="fold3ds_fusion_download_chn_btn">下载中文</string>
+    <string name="fold3ds_fusion_game_picker">游戏库 / 切卡带</string>
+    <string name="fold3ds_fusion_shell_haptics">机身皮肤与触感</string>
+    <string name="fold3ds_fusion_azahar_settings">Azahar RF 设置</string>
+    <string name="fold3ds_fusion_upscaling">Vulkan 超分超采样</string>
+    <string name="fold3ds_fusion_savestates">即时存档 / 读档</string>
+    <string name="fold3ds_fusion_region_lang">中文语言与区服</string>
+    <string name="fold3ds_fusion_download_sys">下载官方系统</string>
+    <string name="fold3ds_fusion_more_tools">更多模拟器功能</string>
+    <string name="fold3ds_fusion_return_real_home">返回真实 3DS 主菜单</string>
+    <string name="fold3ds_fusion_open_fallback_desktop">切换内置双屏桌面</string>
+
+    <string name="fold3ds_lang_set_zh_cn">简体中文（切换至 CHN 官方中文主菜单）</string>
+    <string name="fold3ds_lang_set_zh_tw">繁体中文（切换至 TWN 官方中文主菜单）</string>
+    <string name="fold3ds_lang_need_chn_download">已将系统语言设为简体中文；如需原生中文主菜单，请点击“下载官方系统”下载 CHN。</string>
+    <string name="fold3ds_lang_need_twn_download">已将系统语言设为繁体中文；如需繁体中文主菜单，请点击“下载官方系统”下载 TWN。</string>
+    <string name="fold3ds_switch_home_region">启动原生主菜单：%1$s</string>
+    <string name="fold3ds_download_option_chn">一键下载 CHN 系统（中国大陆 · 简体中文推荐）</string>
+    <string name="fold3ds_download_option_twn">一键下载 TWN 系统（中国港台 · 繁体中文）</string>
+    <string name="fold3ds_download_option_jpn">一键下载 JPN 系统（日文原版）</string>
+    <string name="fold3ds_download_option_usa">一键下载 USA 系统（英文美版）</string>
+
+    <string name="fold3ds_picker_title">3DS 游戏库与虚拟卡槽</string>
+    <string name="fold3ds_picker_empty">暂无游戏，请点击上方“添加游戏目录”或“安装 CIA”。</string>
+    <string name="fold3ds_picker_btn_play">游玩</string>
+    <string name="fold3ds_picker_btn_cartridge">插卡</string>
+    <string name="fold3ds_picker_btn_eject">弹卡</string>
+    <string name="fold3ds_picker_inserted_tag">已插卡</string>
+    <string name="fold3ds_picker_cartridge_inserted">已插入 3DS 卡带：%1$s</string>
+    <string name="fold3ds_picker_reload_home_title">刷新真实 3DS 主菜单？</string>
+    <string name="fold3ds_picker_reload_home_msg">是否立即重新加载真实 3DS 原生主菜单，让新插入的卡带立刻出现在桌面卡槽中？</string>
+    <string name="fold3ds_picker_reload_now">立即刷新</string>
 
     </resources>

@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import org.citra.citra_emu.NativeLibrary.InstallStatus
 import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.DialogProgressBarBinding
+import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.viewmodel.GamesViewModel
 import org.citra.citra_emu.viewmodel.SystemFilesViewModel
 
@@ -79,6 +80,7 @@ class DownloadSystemFilesDialogFragment : DialogFragment() {
                     downloadViewModel.result.collect {
                         when (it) {
                             InstallStatus.Success -> {
+                                Fold3DSHomeMenuHelper.onSystemFilesDownloaded(requireContext())
                                 downloadViewModel.clear()
                                 dismiss()
                                 MessageDialogFragment.newInstance(R.string.download_success, 0)

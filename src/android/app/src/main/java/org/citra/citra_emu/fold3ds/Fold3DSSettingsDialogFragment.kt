@@ -42,6 +42,17 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
         binding.switchFrontendEnabled.isChecked = Fold3DSPreferences.isFrontendEnabled(ctx)
         binding.switchAutoBootHome.isChecked = Fold3DSPreferences.isAutoBootRealHomeMenu(ctx)
 
+        binding.chipGroupHomeRes.check(
+            when (Fold3DSPreferences.getHomeMenuResolutionScale(ctx)) {
+                1 -> R.id.chip_home_res_1x
+                2 -> R.id.chip_home_res_2x
+                3 -> R.id.chip_home_res_3x
+                5 -> R.id.chip_home_res_5x
+                6 -> R.id.chip_home_res_6x
+                else -> R.id.chip_home_res_4x
+            }
+        )
+
         binding.chipGroupOrientation.check(
             when (Fold3DSPreferences.getOrientationMode(ctx)) {
                 Fold3DSPreferences.ORIENTATION_PORTRAIT -> R.id.chip_orient_portrait
@@ -110,6 +121,23 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
 
         binding.switchAutoBootHome.setOnCheckedChangeListener { _, isChecked ->
             Fold3DSPreferences.setAutoBootRealHomeMenu(ctx, isChecked)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.chipGroupHomeRes.setOnCheckedStateChangeListener { _, checkedIds ->
+            val scale = when (checkedIds.firstOrNull()) {
+                R.id.chip_home_res_1x -> 1
+                R.id.chip_home_res_2x -> 2
+                R.id.chip_home_res_3x -> 3
+                R.id.chip_home_res_5x -> 5
+                R.id.chip_home_res_6x -> 6
+                else -> 4
+            }
+            Fold3DSPreferences.setHomeMenuResolutionScale(ctx, scale)
+            for (menu in Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(ctx)) {
+                Fold3DSHomeMenuHelper.writeHomeMenuResolutionOverride(menu.titleId, scale)
+            }
+            haptics.playUiTick()
             onSettingsChanged?.invoke()
         }
 

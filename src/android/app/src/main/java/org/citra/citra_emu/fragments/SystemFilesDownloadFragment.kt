@@ -34,6 +34,7 @@ import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.FragmentSystemFilesDownloadBinding
 import org.citra.citra_emu.features.settings.model.CitraSettings
+import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.SystemSaveGame
 import org.citra.citra_emu.viewmodel.GamesViewModel
@@ -61,7 +62,8 @@ class SystemFilesDownloadFragment : Fragment() {
     private val WARNING_SHOWN = "SystemFilesWarningShown"
 
     private class DropdownItem(val valuesId: Int) : AdapterView.OnItemClickListener {
-        var position = 0
+        // Default to index 4 = CHN (Simplified Chinese 3DS HOME Menu)
+        var position = Fold3DSHomeMenuHelper.REGION_CHN
 
         fun getValue(resources: Resources): Int {
             return resources.getIntArray(valuesId)[position]
@@ -197,12 +199,20 @@ class SystemFilesDownloadFragment : Fragment() {
 
         populateHomeMenuOptions()
         binding.buttonStartHomeMenu.setOnClickListener {
-            val menuPath = homeMenuMap[binding.dropdownSystemRegionStart.text.toString()]!!
-            val menu = Game(
-                title = getString(R.string.home_menu),
-                path = menuPath,
-                filename = ""
-            )
+            val selectedLabel = binding.dropdownSystemRegionStart.text.toString()
+            val menuPath = homeMenuMap[selectedLabel] ?: return@setOnClickListener
+            val installed = Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(requireContext())
+                .firstOrNull { it.path == menuPath }
+            val menu = if (installed != null) {
+                Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(requireContext(), installed)
+                Fold3DSHomeMenuHelper.createHomeMenuGame(requireContext(), installed)
+            } else {
+                Game(
+                    title = getString(R.string.home_menu),
+                    path = menuPath,
+                    filename = ""
+                )
+            }
             val action = HomeNavigationDirections.actionGlobalEmulationActivity(menu)
             binding.root.findNavController().navigate(action)
         }
@@ -268,7 +278,10 @@ class SystemFilesDownloadFragment : Fragment() {
                     availableMenus.keys.toList()
                 )
             )
-            binding.dropdownSystemRegionStart.setText(availableMenus.keys.first(), false)
+            val preferred = availableMenus.keys.firstOrNull {
+                it.contains("CHN") || it.contains("简体") || it.contains("TWN") || it.contains("繁")
+            } ?: availableMenus.keys.first()
+            binding.dropdownSystemRegionStart.setText(preferred, false)
         }
     }
 

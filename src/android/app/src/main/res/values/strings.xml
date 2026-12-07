@@ -1302,8 +1302,8 @@
     <string name="fold3ds_orient_landscape">Landscape Clamshell</string>
     <string name="fold3ds_settings_controls_section">Shell Controls &amp; Triggers</string>
     <string name="fold3ds_settings_show_c_stick">Show New 3DS C-Stick Nub</string>
-    <string name="fold3ds_settings_show_zl_zr">Show Upper ZL / ZR Touch Pads</string>
-    <string name="fold3ds_settings_shoulder_scale">Upper L/R Touch Zone Size: %1$d%%</string>
+    <string name="fold3ds_settings_show_zl_zr">Show ZL / ZR Pads Above Hinge L/R</string>
+    <string name="fold3ds_settings_shoulder_scale">Hinge L/R Touch Zone Size: %1$d%%</string>
     <string name="fold3ds_settings_controls_scale">Physical Controls Scale: %1$d%%</string>
     <string name="fold3ds_settings_haptics_section">Linear Motor Tactile Haptics</string>
     <string name="fold3ds_settings_haptic_enable">Enable Tactile Button Haptics</string>
@@ -1320,5 +1320,56 @@
     <string name="fold3ds_quick_send_real_home">Send Real 3DS HOME Button</string>
     <string name="fold3ds_quick_full_drawer">Open Full Emulator Drawer</string>
     <string name="fold3ds_quick_exit_to_home">Return to 3DS Desktop</string>
+
+    <!-- v0.3.0 Unified Real 3DS HOME Menu Fusion, Hinge L/R, Chinese & 4x Defaults -->
+    <string name="fold3ds_shell_btn_menu">Menu</string>
+    <string name="fold3ds_shell_btn_games">Games</string>
+    <string name="fold3ds_region_chn_label">CHN · Simplified Chinese</string>
+    <string name="fold3ds_region_twn_label">TWN · Traditional Chinese</string>
+    <string name="fold3ds_real_home_title_with_region">Nintendo 3DS HOME Menu (%1$s)</string>
+    <string name="fold3ds_settings_home_res_section">Real 3DS HOME Menu Resolution (Default 4×)</string>
+    <string name="fold3ds_aes_keys_missing">AES keys are missing. Please place aes_keys.txt in the sysdata folder first.</string>
+    <string name="fold3ds_res_applied_toast">Resolution set to %1$d×</string>
+    <string name="fold3ds_sys_download_ready_title">3DS System Files Ready</string>
+    <string name="fold3ds_sys_download_ready_msg">Official 3DS HOME Menu (%1$s) is installed with 4× HD resolution. Boot into it now?</string>
+
+    <string name="fold3ds_fusion_title">Azahar Fold 3DS Control Center</string>
+    <string name="fold3ds_fusion_status_home">Running: %1$s · %2$d× HD</string>
+    <string name="fold3ds_fusion_status_game">Playing: %1$s · %2$d×</string>
+    <string name="fold3ds_fusion_res_label">Internal Resolution</string>
+    <string name="fold3ds_fusion_res_label_home">3DS HOME Menu Resolution (Default 4×)</string>
+    <string name="fold3ds_fusion_chinese_tip">Official Chinese 3DS HOME Menu (CHN) is not installed yet.</string>
+    <string name="fold3ds_fusion_download_chn_btn">Get CHN</string>
+    <string name="fold3ds_fusion_game_picker">Games &amp; Cards</string>
+    <string name="fold3ds_fusion_shell_haptics">Shell &amp; Haptics</string>
+    <string name="fold3ds_fusion_azahar_settings">Azahar RF Settings</string>
+    <string name="fold3ds_fusion_upscaling">Upscaling &amp; SSAA</string>
+    <string name="fold3ds_fusion_savestates">Save / Load State</string>
+    <string name="fold3ds_fusion_region_lang">Language &amp; Region</string>
+    <string name="fold3ds_fusion_download_sys">Download 3DS OS</string>
+    <string name="fold3ds_fusion_more_tools">More Tools</string>
+    <string name="fold3ds_fusion_return_real_home">Back to Real 3DS HOME</string>
+    <string name="fold3ds_fusion_open_fallback_desktop">Fallback 3DS Desktop</string>
+
+    <string name="fold3ds_lang_set_zh_cn">Simplified Chinese (CHN HOME Menu)</string>
+    <string name="fold3ds_lang_set_zh_tw">Traditional Chinese (TWN HOME Menu)</string>
+    <string name="fold3ds_lang_need_chn_download">System language set to Simplified Chinese. Download CHN system files for a Chinese 3DS HOME Menu.</string>
+    <string name="fold3ds_lang_need_twn_download">System language set to Traditional Chinese. Download TWN system files for a Traditional Chinese HOME Menu.</string>
+    <string name="fold3ds_switch_home_region">Boot HOME Menu: %1$s</string>
+    <string name="fold3ds_download_option_chn">Download CHN System (Simplified Chinese · Recommended)</string>
+    <string name="fold3ds_download_option_twn">Download TWN System (Traditional Chinese)</string>
+    <string name="fold3ds_download_option_jpn">Download JPN System (Japanese)</string>
+    <string name="fold3ds_download_option_usa">Download USA System (English)</string>
+
+    <string name="fold3ds_picker_title">3DS Game Library &amp; Game Card</string>
+    <string name="fold3ds_picker_empty">No 3DS games found yet. Tap Game Folders or Install CIA above.</string>
+    <string name="fold3ds_picker_btn_play">Play</string>
+    <string name="fold3ds_picker_btn_cartridge">Insert</string>
+    <string name="fold3ds_picker_btn_eject">Eject</string>
+    <string name="fold3ds_picker_inserted_tag">Inserted</string>
+    <string name="fold3ds_picker_cartridge_inserted">Inserted Game Card: %1$s</string>
+    <string name="fold3ds_picker_reload_home_title">Refresh 3DS HOME Menu?</string>
+    <string name="fold3ds_picker_reload_home_msg">Reload the real 3DS HOME Menu now so the newly inserted Game Card appears immediately?</string>
+    <string name="fold3ds_picker_reload_now">Reload Now</string>
 
 </resources>

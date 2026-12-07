@@ -48,6 +48,7 @@ import org.citra.citra_emu.databinding.FragmentFold3dsHomeBinding
 import org.citra.citra_emu.features.cheats.ui.CheatsFragmentDirections
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fragments.DownloadSystemFilesDialogFragment
 import org.citra.citra_emu.fragments.GameFoldersDialogFragment
 import org.citra.citra_emu.fragments.ModsFragmentDirections
 import org.citra.citra_emu.model.Game
@@ -57,6 +58,7 @@ import org.citra.citra_emu.utils.GpuDriverHelper
 import org.citra.citra_emu.viewmodel.DriverViewModel
 import org.citra.citra_emu.viewmodel.GamesViewModel
 import org.citra.citra_emu.viewmodel.HomeViewModel
+import org.citra.citra_emu.viewmodel.SystemFilesViewModel
 
 /**
  * Integrated dual-screen Nintendo 3DS OS frontend for Samsung Galaxy Z Fold7 & foldables.
@@ -72,6 +74,7 @@ class Fold3DSHomeFragment : Fragment() {
     private val homeViewModel: HomeViewModel by activityViewModels()
     private val gamesViewModel: GamesViewModel by activityViewModels()
     private val driverViewModel: DriverViewModel by activityViewModels()
+    private val systemFilesViewModel: SystemFilesViewModel by activityViewModels()
 
     private lateinit var adapter: Fold3DSHomeAdapter
     private lateinit var gridLayoutManager: GridLayoutManager
@@ -154,6 +157,20 @@ class Fold3DSHomeFragment : Fragment() {
                                 feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
                             )
                         }
+                }
+                launch {
+                    systemFilesViewModel.shouldRefresh.collect { refreshed ->
+                        if (refreshed && isAdded) {
+                            systemFilesViewModel.setShouldRefresh(false)
+                            rebuildHomeTiles()
+                            val best =
+                                Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+                            if (best != null) {
+                                Fold3DSPreferences.autoBootConsumedThisSession = true
+                                launchRealHomeMenu(best)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -252,6 +269,14 @@ class Fold3DSHomeFragment : Fragment() {
 
             override fun onHomeButtonPressed() {
                 showConsoleQuickMenu()
+            }
+
+            override fun onDockMenuPressed() {
+                showConsoleQuickMenu()
+            }
+
+            override fun onDockGamesPressed() {
+                setFilter(Fold3DSPreferences.FILTER_GAMES)
             }
         }
     }
@@ -412,7 +437,9 @@ class Fold3DSHomeFragment : Fragment() {
         if (_binding == null || !isAdded) return
         val prevId = adapter.getSelectedItem()?.stableId
 
-        val (realHomePath, realHomeRegion) = findAvailableRealHomeMenu()
+        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+        val realHomePath = bestHome?.path
+        val realHomeRegion = bestHome?.displayLabel
         val regularGames = currentGames.filter { !it.isSystemTitle }
         val systemTitles = currentGames.filter { it.isSystemTitle }
 
@@ -451,9 +478,9 @@ class Fold3DSHomeFragment : Fragment() {
 
             else -> {
                 buildList {
-                    // Put user games right up front like a real Nintendo 3DS HOME Menu!
-                    regularGames.forEach { add(Fold3DSHomeItem.GameTile(it)) }
+                    // Put Real Chinese 3DS HOME Menu right at slot #0 so launching / downloading is 1 tap!
                     add(Fold3DSHomeItem.RealHomeMenuTile(realHomePath, realHomeRegion))
+                    regularGames.forEach { add(Fold3DSHomeItem.GameTile(it)) }
                     systemTitles.forEach { add(Fold3DSHomeItem.GameTile(it)) }
                     // Follow with integrated Azahar RF & Fold3DS system applets
                     addAll(systemApplets.drop(1))
@@ -551,8 +578,14 @@ class Fold3DSHomeFragment : Fragment() {
             is Fold3DSHomeItem.GameTile -> launchGame(item.game)
 
             is Fold3DSHomeItem.RealHomeMenuTile -> {
-                if (item.homeMenuPath != null) {
-                    launchRealHomeMenu(item.homeMenuPath)
+                val best = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+                if (best != null) {
+                    launchRealHomeMenu(best)
+                } else if (NativeLibrary.areKeysAvailable()) {
+                    // One-tap official Simplified Chinese (CHN) 3DS system download!
+                    DownloadSystemFilesDialogFragment
+                        .newInstance(Fold3DSHomeMenuHelper.getChineseSystemTitleIds())
+                        .show(childFragmentManager, DownloadSystemFilesDialogFragment.TAG)
                 } else {
                     findNavController().navigate(
                         R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
@@ -573,12 +606,9 @@ class Fold3DSHomeFragment : Fragment() {
         findNavController().navigate(action)
     }
 
-    private fun launchRealHomeMenu(path: String) {
-        val homeMenuGame = Game(
-            title = getString(R.string.home_menu),
-            path = path,
-            filename = ""
-        )
+    private fun launchRealHomeMenu(menu: Fold3DSHomeMenuHelper.InstalledHomeMenu) {
+        Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(requireContext(), menu)
+        val homeMenuGame = Fold3DSHomeMenuHelper.createHomeMenuGame(requireContext(), menu)
         val action = HomeNavigationDirections.actionGlobalEmulationActivity(homeMenuGame)
         findNavController().navigate(action)
     }
@@ -714,7 +744,7 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun showConsoleQuickMenu() {
-        val (homePath, _) = findAvailableRealHomeMenu()
+        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
         val options = mutableListOf<Pair<String, () -> Unit>>(
             getString(R.string.fold3ds_settings_title) to { openFold3DSSettings() },
             getString(R.string.fold3ds_applet_azahar_settings) to {
@@ -726,9 +756,11 @@ class Fold3DSHomeFragment : Fragment() {
                 )
             }
         )
-        if (homePath != null) {
+        if (bestHome != null) {
             options.add(
-                getString(R.string.fold3ds_real_home_title) to { launchRealHomeMenu(homePath) }
+                getString(R.string.fold3ds_real_home_title_with_region, bestHome.displayLabel) to {
+                    launchRealHomeMenu(bestHome)
+                }
             )
         }
         options.add(
@@ -783,33 +815,14 @@ class Fold3DSHomeFragment : Fragment() {
         if (Fold3DSPreferences.autoBootConsumedThisSession) return
         if (!DirectoryInitialization.areCitraDirectoriesReady()) return
 
-        val (path, _) = findAvailableRealHomeMenu()
-        if (path != null) {
+        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx)
+        if (bestHome != null) {
             Fold3DSPreferences.autoBootConsumedThisSession = true
             binding.root.post {
                 if (isAdded) {
-                    launchRealHomeMenu(path)
+                    launchRealHomeMenu(bestHome)
                 }
             }
-        }
-    }
-
-    private fun findAvailableRealHomeMenu(): Pair<String?, String?> {
-        if (!DirectoryInitialization.areCitraDirectoriesReady()) {
-            return Pair(null, null)
-        }
-        return try {
-            val regionValues = resources.getIntArray(R.array.systemFileRegionValues)
-            val regionNames = resources.getStringArray(R.array.systemFileRegions)
-            for (i in regionValues.indices) {
-                val path = NativeLibrary.getHomeMenuPath(regionValues[i])
-                if (path.isNotEmpty()) {
-                    return Pair(path, regionNames.getOrNull(i))
-                }
-            }
-            Pair(null, null)
-        } catch (_: Throwable) {
-            Pair(null, null)
         }
     }
 

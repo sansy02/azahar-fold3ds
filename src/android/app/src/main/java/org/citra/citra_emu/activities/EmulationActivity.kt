@@ -27,6 +27,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
@@ -45,6 +50,7 @@ import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.model.StringSetting
 import org.citra.citra_emu.features.settings.model.TextureFilter
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fragments.EmulationFragment
 import org.citra.citra_emu.fragments.MessageDialogFragment
@@ -52,6 +58,7 @@ import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.ui.main.MainActivity
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.BundledMods
+import org.citra.citra_emu.utils.CiaInstallWorker
 import org.citra.citra_emu.utils.CitraDirectoryUtils
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.EmulationLifecycleUtil
@@ -179,8 +186,9 @@ class EmulationActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val forceRestart = intent.getBooleanExtra("forceRestart", false)
         val launchUri = GameHelper.getLaunchUri(intent)
-        if (launchUri != null && launchUri != Uri.EMPTY &&
+        if (!forceRestart && launchUri != null && launchUri != Uri.EMPTY &&
             launchUri == GameHelper.getLaunchUri(this.intent)
         ) {
             Log.info("[EmulationActivity] Ignoring relaunch of the running game")
@@ -230,12 +238,21 @@ class EmulationActivity : AppCompatActivity() {
         // (a game started straight from a launcher never passes the main screen: here too,
         // before the game's own settings are read and before the core reads any for it)
         SettingsFile.resetNativeExecutionOnce(CitraSettings.activeSettings)
-        val gameId = if (game == null ||
-            game.titleId == 0L
-        ) {
+        // Ensure real 3DS HOME Menu always receives Chinese language + 4x default resolution
+        val matchedHomeMenu = Fold3DSHomeMenuHelper.findInstalledByGame(this, game)
+        if (matchedHomeMenu != null) {
+            Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(this, matchedHomeMenu)
+        }
+
+        val resolvedTitleId = when {
+            game != null && game.titleId != 0L -> game.titleId
+            matchedHomeMenu != null -> matchedHomeMenu.titleId
+            else -> 0L
+        }
+        val gameId = if (resolvedTitleId == 0L) {
             null
         } else {
-            String.format("%016X", game.titleId)
+            String.format("%016X", resolvedTitleId)
         }
 
         // if activeSettings already matches our current game, skip this
@@ -515,6 +532,39 @@ class EmulationActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok, null)
             .setCancelable(false)
             .show()
+    }
+
+    fun switchToGame(newGame: Game, forceRestart: Boolean = false) {
+        val switchIntent = Intent(this, EmulationActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("game", newGame)
+            putExtra("forceRestart", forceRestart)
+        }
+        startActivity(switchIntent)
+    }
+
+    val ciaFileInstaller = registerForActivityResult(
+        OpenFileResultContract()
+    ) { result: Intent? ->
+        if (result == null) return@registerForActivityResult
+        val selectedFiles =
+            FileBrowserHelper.getSelectedFiles(result, applicationContext, listOf("cia", "zcia"))
+        if (selectedFiles == null) {
+            Toast.makeText(applicationContext, R.string.cia_file_not_found, Toast.LENGTH_LONG)
+                .show()
+            return@registerForActivityResult
+        }
+        val workManager = WorkManager.getInstance(applicationContext)
+        workManager.enqueueUniqueWork(
+            "installCiaWork",
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequest.Builder(CiaInstallWorker::class.java)
+                .setInputData(
+                    Data.Builder().putStringArray("CIA_FILES", selectedFiles).build()
+                )
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+        )
     }
 
     val openAmiiboFileLauncher =

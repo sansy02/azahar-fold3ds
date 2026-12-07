@@ -80,11 +80,16 @@ import org.citra.citra_emu.features.settings.model.GraphicsAPI
 import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSFusionDashboardDialog
+import org.citra.citra_emu.fold3ds.Fold3DSGamePickerDialog
 import org.citra.citra_emu.fold3ds.Fold3DSGeometry
+import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fold3ds.Fold3DSSettingsDialogFragment
 import org.citra.citra_emu.fold3ds.Fold3DSShellView
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.utils.SystemSaveGame
+import org.citra.citra_emu.viewmodel.SystemFilesViewModel
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
 import org.citra.citra_emu.utils.EmulationLifecycleUtil
@@ -118,6 +123,7 @@ class EmulationFragment :
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
 
     private val emulationViewModel: EmulationViewModel by activityViewModels()
+    private val systemFilesViewModel: SystemFilesViewModel by activityViewModels()
     private val activeSettings get() = CitraSettings.activeSettings
 
     private val onPause = Runnable { togglePause() }
@@ -1895,7 +1901,15 @@ class EmulationFragment :
             }
 
             override fun onHomeButtonPressed() {
-                showFold3DSHomeQuickMenu()
+                showFold3DSFusionDashboard()
+            }
+
+            override fun onDockMenuPressed() {
+                showFold3DSFusionDashboard()
+            }
+
+            override fun onDockGamesPressed() {
+                showFold3DSGamePicker(resumeOnDismiss = true)
             }
 
             override fun onTouchScreenDown(x: Float, y: Float) {
@@ -1925,18 +1939,55 @@ class EmulationFragment :
         // Track Z Fold7 horizontal hinge bounds automatically in Clamshell / Flex Mode
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                WindowInfoTracker.getOrCreate(requireActivity())
-                    .windowLayoutInfo(requireActivity())
-                    .collect { layoutInfo ->
-                        val feature = layoutInfo.displayFeatures
-                            .filterIsInstance<FoldingFeature>()
-                            .firstOrNull()
-                        val bounds = feature?.bounds
-                        val horizontal = feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
-                        currentFoldBounds = bounds
-                        currentFoldHorizontal = horizontal
-                        binding.fold3dsShellView.updateFoldingFeature(bounds, horizontal)
+                launch {
+                    WindowInfoTracker.getOrCreate(requireActivity())
+                        .windowLayoutInfo(requireActivity())
+                        .collect { layoutInfo ->
+                            val feature = layoutInfo.displayFeatures
+                                .filterIsInstance<FoldingFeature>()
+                                .firstOrNull()
+                            val bounds = feature?.bounds
+                            val horizontal =
+                                feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
+                            currentFoldBounds = bounds
+                            currentFoldHorizontal = horizontal
+                            binding.fold3dsShellView.updateFoldingFeature(bounds, horizontal)
+                        }
+                }
+                launch {
+                    systemFilesViewModel.shouldRefresh.collect { refreshed ->
+                        if (refreshed) {
+                            systemFilesViewModel.setShouldRefresh(false)
+                            val bestHome =
+                                Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+                            if (bestHome != null && isAdded) {
+                                MaterialAlertDialogBuilder(requireContext())
+                                    .setTitle(R.string.fold3ds_sys_download_ready_title)
+                                    .setMessage(
+                                        getString(
+                                            R.string.fold3ds_sys_download_ready_msg,
+                                            bestHome.displayLabel
+                                        )
+                                    )
+                                    .setPositiveButton(R.string.fold3ds_action_boot_home) { _, _ ->
+                                        Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(
+                                            requireContext(),
+                                            bestHome
+                                        )
+                                        emulationActivity.switchToGame(
+                                            Fold3DSHomeMenuHelper.createHomeMenuGame(
+                                                requireContext(),
+                                                bestHome
+                                            ),
+                                            forceRestart = true
+                                        )
+                                    }
+                                    .setNegativeButton(R.string.close, null)
+                                    .show()
+                            }
+                        }
                     }
+                }
             }
         }
 
@@ -1980,7 +2031,7 @@ class EmulationFragment :
         g.applyToEmulatorSettings(isPortrait)
     }
 
-    private fun showFold3DSHomeQuickMenu() {
+    private fun showFold3DSFusionDashboard() {
         if (!isAdded || !emulationViewModel.emulationStarted.value) return
         val wasRunning = !emulationState.isPaused
         if (wasRunning) {
@@ -1988,78 +2039,332 @@ class EmulationFragment :
         }
         binding.fold3dsShellView.releaseAllInputs()
 
-        val hasSavestates = NativeLibrary.getSavestateInfo() != null
-        val options = mutableListOf<Pair<String, () -> Unit>>()
-        options.add(
-            getString(R.string.fold3ds_quick_resume) to {
-                if (wasRunning) emulationState.unpause()
-            }
-        )
-        if (hasSavestates) {
-            options.add(
-                getString(R.string.fold3ds_quick_save_state) to {
-                    showFold3DSSavestatePicker(isSaving = true, resumeAfter = wasRunning)
-                }
-            )
-            options.add(
-                getString(R.string.fold3ds_quick_load_state) to {
-                    showFold3DSSavestatePicker(isSaving = false, resumeAfter = wasRunning)
-                }
-            )
+        val matchedHome = Fold3DSHomeMenuHelper.findInstalledByGame(requireContext(), game)
+        val isHomeMenu = matchedHome != null || Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+        val runningTid = if (game.titleId != 0L) {
+            game.titleId
+        } else {
+            matchedHome?.titleId ?: NativeLibrary.getRunningTitleId()
         }
-        options.add(
-            getString(R.string.fold3ds_quick_shell_settings) to {
-                openFold3DSSettingsDialog(resumeOnDismiss = wasRunning)
-            }
-        )
-        options.add(
-            getString(R.string.fold3ds_quick_azahar_settings) to {
-                SettingsActivity.launch(requireContext(), SettingsFile.FILE_NAME_CONFIG, null, null)
-            }
-        )
-        options.add(
-            getString(R.string.fold3ds_quick_send_real_home) to {
-                if (wasRunning) emulationState.unpause()
-                NativeLibrary.onGamePadEvent(
-                    NativeLibrary.TOUCHSCREEN_DEVICE,
-                    NativeLibrary.ButtonType.BUTTON_HOME,
-                    NativeLibrary.ButtonState.PRESSED
-                )
-                binding.root.postDelayed({
+        val displayTitle = matchedHome?.let {
+            getString(R.string.fold3ds_real_home_title_with_region, it.displayLabel)
+        } ?: game.title.ifEmpty { getString(R.string.home_menu) }
+
+        val dashboard = Fold3DSFusionDashboardDialog().apply {
+            runningTitle = displayTitle
+            isRunningRealHomeMenu = isHomeMenu
+            currentTitleId = runningTid
+            callbacks = object : Fold3DSFusionDashboardDialog.Callbacks {
+                override fun onResolutionSelected(scale: Int) {
+                    Fold3DSHomeMenuHelper.updateRunningHomeMenuResolution(
+                        requireContext(),
+                        if (isHomeMenu) runningTid else 0L,
+                        scale
+                    )
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.fold3ds_res_applied_toast, scale),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                override fun onOpenGamePicker() {
+                    showFold3DSGamePicker(resumeOnDismiss = wasRunning)
+                }
+
+                override fun onOpenShellSettings() {
+                    openFold3DSSettingsDialog(resumeOnDismiss = wasRunning)
+                }
+
+                override fun onOpenAzaharSettings() {
+                    SettingsActivity.launch(
+                        requireContext(),
+                        SettingsFile.FILE_NAME_CONFIG,
+                        null,
+                        null
+                    )
+                }
+
+                override fun onOpenUpscaling() {
+                    if (wasRunning) emulationState.unpause()
+                    showScreenUpscalingDialog()
+                }
+
+                override fun onOpenSavestates() {
+                    showFold3DSSavestateModeDialog(resumeAfter = wasRunning)
+                }
+
+                override fun onOpenRegionAndLanguage() {
+                    showFold3DSRegionLanguageDialog(resumeAfter = wasRunning)
+                }
+
+                override fun onOpenGameFolders() {
+                    GameFoldersDialogFragment().show(
+                        childFragmentManager,
+                        GameFoldersDialogFragment.TAG
+                    )
+                    if (wasRunning) emulationState.unpause()
+                }
+
+                override fun onInstallCia() {
+                    if (wasRunning) emulationState.unpause()
+                    emulationActivity.ciaFileInstaller.launch(true)
+                }
+
+                override fun onDownloadChineseSystem() {
+                    startNusSystemDownload(
+                        Fold3DSHomeMenuHelper.REGION_CHN,
+                        resumeAfter = wasRunning
+                    )
+                }
+
+                override fun onOpenSystemDownloadOptions() {
+                    showFold3DSSystemDownloadDialog(resumeAfter = wasRunning)
+                }
+
+                override fun onOpenFullDrawer() {
+                    if (wasRunning) emulationState.unpause()
+                    binding.drawerLayout.open()
+                }
+
+                override fun onSendRealHomeButton() {
+                    if (wasRunning) emulationState.unpause()
                     NativeLibrary.onGamePadEvent(
                         NativeLibrary.TOUCHSCREEN_DEVICE,
                         NativeLibrary.ButtonType.BUTTON_HOME,
-                        NativeLibrary.ButtonState.RELEASED
+                        NativeLibrary.ButtonState.PRESSED
                     )
-                }, 120L)
-            }
-        )
-        options.add(
-            getString(R.string.fold3ds_quick_full_drawer) to {
-                if (wasRunning) emulationState.unpause()
-                binding.drawerLayout.open()
-            }
-        )
-        options.add(
-            getString(R.string.fold3ds_quick_exit_to_home) to {
-                EmulationLifecycleUtil.closeGame()
-            }
-        )
+                    binding.root.postDelayed({
+                        NativeLibrary.onGamePadEvent(
+                            NativeLibrary.TOUCHSCREEN_DEVICE,
+                            NativeLibrary.ButtonType.BUTTON_HOME,
+                            NativeLibrary.ButtonState.RELEASED
+                        )
+                    }, 120L)
+                }
 
-        val labels = options.map { it.first }.toTypedArray()
-        var handledAction = false
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(game.title.ifEmpty { getString(R.string.home_menu) })
-            .setItems(labels) { _, which ->
-                handledAction = true
-                options[which].second.invoke()
-            }
-            .setOnDismissListener {
-                if (!handledAction && wasRunning && isAdded) {
-                    emulationState.unpause()
+                override fun onReturnToRealHomeOrDesktop() {
+                    if (isHomeMenu) {
+                        Fold3DSPreferences.autoBootConsumedThisSession = true
+                        EmulationLifecycleUtil.closeGame()
+                    } else {
+                        val bestHome =
+                            Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+                        if (bestHome != null) {
+                            Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(
+                                requireContext(),
+                                bestHome
+                            )
+                            emulationActivity.switchToGame(
+                                Fold3DSHomeMenuHelper.createHomeMenuGame(
+                                    requireContext(),
+                                    bestHome
+                                ),
+                                forceRestart = true
+                            )
+                        } else {
+                            EmulationLifecycleUtil.closeGame()
+                        }
+                    }
+                }
+
+                override fun onDashboardDismissedWithoutAction() {
+                    if (wasRunning && isAdded) {
+                        emulationState.unpause()
+                    }
                 }
             }
+        }
+        dashboard.show(parentFragmentManager, Fold3DSFusionDashboardDialog.TAG)
+    }
+
+    private fun showFold3DSGamePicker(resumeOnDismiss: Boolean) {
+        if (!isAdded || !emulationViewModel.emulationStarted.value) return
+        val wasRunning = !emulationState.isPaused
+        if (wasRunning) {
+            emulationState.pause()
+        }
+        binding.fold3dsShellView.releaseAllInputs()
+        val shouldResume = resumeOnDismiss && wasRunning
+
+        val picker = Fold3DSGamePickerDialog().apply {
+            onLaunchGame = { selectedGame ->
+                preferences.edit()
+                    .putLong(selectedGame.keyLastPlayedTime, System.currentTimeMillis())
+                    .apply()
+                emulationActivity.switchToGame(selectedGame)
+            }
+            onCartridgeInserted = { _ ->
+                // If inside real 3DS HOME Menu, offer instant reload so cartridge appears in slot
+                if (Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)) {
+                    val best = Fold3DSHomeMenuHelper.findInstalledByGame(requireContext(), game)
+                    if (best != null) {
+                        MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.fold3ds_picker_reload_home_title)
+                            .setMessage(R.string.fold3ds_picker_reload_home_msg)
+                            .setPositiveButton(R.string.fold3ds_picker_reload_now) { _, _ ->
+                                emulationActivity.switchToGame(
+                                    Fold3DSHomeMenuHelper.createHomeMenuGame(requireContext(), best),
+                                    forceRestart = true
+                                )
+                            }
+                            .setNegativeButton(R.string.close, null)
+                            .show()
+                    }
+                }
+            }
+            onOpenGameFolders = {
+                GameFoldersDialogFragment().show(childFragmentManager, GameFoldersDialogFragment.TAG)
+                if (shouldResume) emulationState.unpause()
+            }
+            onInstallCia = {
+                if (shouldResume) emulationState.unpause()
+                emulationActivity.ciaFileInstaller.launch(true)
+            }
+            onDialogDismissed = {
+                if (shouldResume && isAdded) emulationState.unpause()
+            }
+        }
+        picker.show(parentFragmentManager, Fold3DSGamePickerDialog.TAG)
+    }
+
+    private fun showFold3DSSavestateModeDialog(resumeAfter: Boolean) {
+        val items = arrayOf(
+            getString(R.string.emulation_save_state),
+            getString(R.string.emulation_load_state)
+        )
+        var picked = false
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.savestates)
+            .setItems(items) { _, which ->
+                picked = true
+                showFold3DSSavestatePicker(isSaving = which == 0, resumeAfter = resumeAfter)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                if (!picked && resumeAfter && isAdded) emulationState.unpause()
+            }
             .show()
+    }
+
+    private fun showFold3DSRegionLanguageDialog(resumeAfter: Boolean) {
+        val ctx = requireContext()
+        val installed = Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(ctx)
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+
+        actions.add(
+            getString(R.string.fold3ds_lang_set_zh_cn) to {
+                try {
+                    SystemSaveGame.load()
+                    SystemSaveGame.setSystemLanguage(Fold3DSHomeMenuHelper.LANGUAGE_SIMPLIFIED_CHINESE)
+                    SystemSaveGame.setCountryCode(Fold3DSHomeMenuHelper.COUNTRY_CHINA)
+                    SystemSaveGame.save()
+                } catch (_: Throwable) {
+                }
+                val chnHome = installed.firstOrNull { it.region == Fold3DSHomeMenuHelper.REGION_CHN }
+                if (chnHome != null) {
+                    Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(ctx, chnHome)
+                    emulationActivity.switchToGame(
+                        Fold3DSHomeMenuHelper.createHomeMenuGame(ctx, chnHome),
+                        forceRestart = true
+                    )
+                } else {
+                    Toast.makeText(ctx, R.string.fold3ds_lang_need_chn_download, Toast.LENGTH_LONG).show()
+                    if (resumeAfter) emulationState.unpause()
+                }
+            }
+        )
+        actions.add(
+            getString(R.string.fold3ds_lang_set_zh_tw) to {
+                try {
+                    SystemSaveGame.load()
+                    SystemSaveGame.setSystemLanguage(Fold3DSHomeMenuHelper.LANGUAGE_TRADITIONAL_CHINESE)
+                    SystemSaveGame.setCountryCode(Fold3DSHomeMenuHelper.COUNTRY_TAIWAN)
+                    SystemSaveGame.save()
+                } catch (_: Throwable) {
+                }
+                val twnHome = installed.firstOrNull { it.region == Fold3DSHomeMenuHelper.REGION_TWN }
+                if (twnHome != null) {
+                    Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(ctx, twnHome)
+                    emulationActivity.switchToGame(
+                        Fold3DSHomeMenuHelper.createHomeMenuGame(ctx, twnHome),
+                        forceRestart = true
+                    )
+                } else {
+                    Toast.makeText(ctx, R.string.fold3ds_lang_need_twn_download, Toast.LENGTH_LONG).show()
+                    if (resumeAfter) emulationState.unpause()
+                }
+            }
+        )
+        for (menu in installed) {
+            actions.add(
+                getString(R.string.fold3ds_switch_home_region, menu.displayLabel) to {
+                    Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(ctx, menu)
+                    emulationActivity.switchToGame(
+                        Fold3DSHomeMenuHelper.createHomeMenuGame(ctx, menu),
+                        forceRestart = true
+                    )
+                }
+            )
+        }
+
+        var chosen = false
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_fusion_region_lang)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+                chosen = true
+                actions[which].second.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                if (!chosen && resumeAfter && isAdded) emulationState.unpause()
+            }
+            .show()
+    }
+
+    private fun showFold3DSSystemDownloadDialog(resumeAfter: Boolean) {
+        val ctx = requireContext()
+        val items = arrayOf(
+            getString(R.string.fold3ds_download_option_chn),
+            getString(R.string.fold3ds_download_option_twn),
+            getString(R.string.fold3ds_download_option_jpn),
+            getString(R.string.fold3ds_download_option_usa)
+        )
+        val regions = intArrayOf(
+            Fold3DSHomeMenuHelper.REGION_CHN,
+            Fold3DSHomeMenuHelper.REGION_TWN,
+            Fold3DSHomeMenuHelper.REGION_JPN,
+            Fold3DSHomeMenuHelper.REGION_USA
+        )
+        var picked = false
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_fusion_download_sys)
+            .setItems(items) { _, which ->
+                picked = true
+                startNusSystemDownload(regions[which], resumeAfter)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                if (!picked && resumeAfter && isAdded) emulationState.unpause()
+            }
+            .show()
+    }
+
+    private fun startNusSystemDownload(region: Int, resumeAfter: Boolean) {
+        if (!NativeLibrary.areKeysAvailable()) {
+            Toast.makeText(requireContext(), R.string.fold3ds_aes_keys_missing, Toast.LENGTH_LONG).show()
+            if (resumeAfter) emulationState.unpause()
+            return
+        }
+        val titleIds = NativeLibrary.getSystemTitleIds(6, region)
+        DownloadSystemFilesDialogFragment.newInstance(titleIds).show(
+            childFragmentManager,
+            DownloadSystemFilesDialogFragment.TAG
+        )
+    }
+
+    private fun showFold3DSHomeQuickMenu() {
+        showFold3DSFusionDashboard()
     }
 
     private fun showFold3DSSavestatePicker(isSaving: Boolean, resumeAfter: Boolean) {

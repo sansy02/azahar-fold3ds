@@ -17,7 +17,9 @@ import androidx.preference.PreferenceManager
 object Fold3DSPreferences {
     private const val KEY_SHELL_ENABLED = "fold3ds_shell_enabled"
     private const val KEY_FRONTEND_ENABLED = "fold3ds_frontend_enabled"
-    private const val KEY_AUTO_BOOT_REAL_HOME = "fold3ds_auto_boot_real_home"
+    private const val KEY_AUTO_BOOT_REAL_HOME = "fold3ds_auto_boot_real_home_v2"
+    private const val KEY_HOME_MENU_RES_SCALE = "fold3ds_home_menu_res_scale"
+    private const val KEY_PREFER_CHINESE_HOME = "fold3ds_prefer_chinese_home"
     private const val KEY_SKIN_ID = "fold3ds_skin_id"
     private const val KEY_HAPTIC_ENABLED = "fold3ds_haptic_enabled"
     private const val KEY_HAPTIC_INTENSITY = "fold3ds_haptic_intensity"
@@ -61,10 +63,25 @@ object Fold3DSPreferences {
     }
 
     fun isAutoBootRealHomeMenu(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_AUTO_BOOT_REAL_HOME, false)
+        prefs(context).getBoolean(KEY_AUTO_BOOT_REAL_HOME, true)
 
     fun setAutoBootRealHomeMenu(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_AUTO_BOOT_REAL_HOME, enabled) }
+    }
+
+    /** Default 4x internal resolution (1600x960) for crisp 3DS HOME Menu on Z Fold7. */
+    fun getHomeMenuResolutionScale(context: Context): Int =
+        prefs(context).getInt(KEY_HOME_MENU_RES_SCALE, 4).coerceIn(1, 6)
+
+    fun setHomeMenuResolutionScale(context: Context, scale: Int) {
+        prefs(context).edit { putInt(KEY_HOME_MENU_RES_SCALE, scale.coerceIn(1, 6)) }
+    }
+
+    fun isPreferChineseHomeMenu(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PREFER_CHINESE_HOME, true)
+
+    fun setPreferChineseHomeMenu(context: Context, prefer: Boolean) {
+        prefs(context).edit { putBoolean(KEY_PREFER_CHINESE_HOME, prefer) }
     }
 
     fun getSkin(context: Context): Fold3DSSkin =

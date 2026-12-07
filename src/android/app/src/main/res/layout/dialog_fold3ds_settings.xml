@@ -80,6 +80,64 @@
             android:layout_marginTop="4dp"
             android:text="@string/fold3ds_settings_auto_boot_real_home" />
 
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/TextAppearance.Material3.LabelLarge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/fold3ds_settings_home_res_section" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_home_res"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_1x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1×" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_2x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2×" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_3x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3×" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_4x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="4×" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_5x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="5×" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home_res_6x"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="6×" />
+        </com.google.android.material.chip.ChipGroup>
+
         <!-- Orientation Section -->
         <com.google.android.material.textview.MaterialTextView
             style="@style/TextAppearance.Material3.LabelLarge"

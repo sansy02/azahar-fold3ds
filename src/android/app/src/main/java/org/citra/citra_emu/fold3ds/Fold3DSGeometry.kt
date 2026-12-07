@@ -65,7 +65,9 @@ data class Fold3DSGeometry(
     val faceButtonRadius: Float,
     val startRect: RectF,
     val selectRect: RectF,
-    val homeRect: RectF
+    val homeRect: RectF,
+    val dockMenuRect: RectF,
+    val dockGamesRect: RectF
 ) {
     /**
      * Writes the exact [topScreenRect] and [bottomScreenRect] pixel coordinates into Azahar's
@@ -266,33 +268,38 @@ data class Fold3DSGeometry(
                 sliderTop + sliderH
             )
 
-            // Minimal non-skeuomorphic L / R shoulder pads in upper-left & upper-right corners
+            // Minimal non-skeuomorphic L / R shoulder pads mounted right on the HINGE edges
+            // so index fingers rest naturally on them when holding Z Fold7 unfolded.
             val shoulderEdgeMargin = 7f * dp
-            val shoulderTopMargin = 8f * dp
-            val lBaseW = (w * 0.145f).coerceIn(58f * dp, 118f * dp) * shoulderScale
-            val lBaseH = (h * 0.070f).coerceIn(36f * dp, 68f * dp) * shoulderScale
+            val lBaseW = (w * 0.145f).coerceIn(58f * dp, 122f * dp) * shoulderScale
+            val lBaseH = (h * 0.068f).coerceIn(38f * dp, 72f * dp) * shoulderScale
+            val lTop = hingeRect.centerY() - lBaseH * 0.5f
             val lRect = RectF(
                 shoulderEdgeMargin,
-                shoulderTopMargin,
+                lTop,
                 shoulderEdgeMargin + lBaseW,
-                shoulderTopMargin + lBaseH
+                lTop + lBaseH
             )
             val rRect = RectF(
                 w - shoulderEdgeMargin - lBaseW,
-                shoulderTopMargin,
+                lTop,
                 w - shoulderEdgeMargin,
-                shoulderTopMargin + lBaseH
+                lTop + lBaseH
             )
 
-            // Optional minimal ZL / ZR pills tucked cleanly beneath L / R in the side bezels
+            // Optional minimal ZL / ZR pills tucked cleanly just above L / R along the side bezels
             val zlRect: RectF?
             val zrRect: RectF?
             if (showZlZr) {
-                val zW = min(lBaseW * 0.80f, (topBezelRect.left - shoulderEdgeMargin * 1.4f).coerceAtLeast(38f * dp))
-                val zH = lBaseH * 0.72f
-                val zTop = lRect.bottom + 7f * dp
-                zlRect = RectF(shoulderEdgeMargin, zTop, shoulderEdgeMargin + zW, zTop + zH)
-                zrRect = RectF(w - shoulderEdgeMargin - zW, zTop, w - shoulderEdgeMargin, zTop + zH)
+                val zW = min(
+                    lBaseW * 0.78f,
+                    (topBezelRect.left - shoulderEdgeMargin * 1.5f).coerceAtLeast(36f * dp)
+                )
+                val zH = lBaseH * 0.68f
+                val zBottom = (lRect.top - 8f * dp).coerceAtLeast(zH + 8f * dp)
+                val zTop = zBottom - zH
+                zlRect = RectF(shoulderEdgeMargin, zTop, shoulderEdgeMargin + zW, zBottom)
+                zrRect = RectF(w - shoulderEdgeMargin - zW, zTop, w - shoulderEdgeMargin, zBottom)
             } else {
                 zlRect = null
                 zrRect = null
@@ -397,8 +404,8 @@ data class Fold3DSGeometry(
                 selectTop + pillH
             )
 
-            // --- BOTTOM CHIN: Centered wide HOME pill ---
-            val homeW = (bottomScreenRect.width() * 0.29f).coerceIn(72f * dp, 136f * dp)
+            // --- BOTTOM CHIN: Centered HOME pill flanked by integrated MENU & GAMES pills ---
+            val homeW = (bottomScreenRect.width() * 0.29f).coerceIn(72f * dp, 134f * dp)
             val homeH = (chinHeight * 0.48f).coerceIn(20f * dp, 32f * dp)
             val homeCenterY = deckBottom + chinHeight * 0.48f
             val homeRect = RectF(
@@ -406,6 +413,21 @@ data class Fold3DSGeometry(
                 homeCenterY - homeH * 0.5f,
                 w * 0.5f + homeW * 0.5f,
                 homeCenterY + homeH * 0.5f
+            )
+
+            val dockGap = 14f * dp
+            val dockW = (homeW * 0.88f).coerceIn(64f * dp, 116f * dp)
+            val dockMenuRect = RectF(
+                (homeRect.left - dockGap - dockW).coerceAtLeast(10f * dp),
+                homeRect.top,
+                (homeRect.left - dockGap).coerceAtLeast(10f * dp + dockW),
+                homeRect.bottom
+            )
+            val dockGamesRect = RectF(
+                (homeRect.right + dockGap).coerceAtMost(w - 10f * dp - dockW),
+                homeRect.top,
+                (homeRect.right + dockGap + dockW).coerceAtMost(w - 10f * dp),
+                homeRect.bottom
             )
 
             return Fold3DSGeometry(
@@ -446,7 +468,9 @@ data class Fold3DSGeometry(
                 faceButtonRadius = faceButtonRadius,
                 startRect = startRect,
                 selectRect = selectRect,
-                homeRect = homeRect
+                homeRect = homeRect,
+                dockMenuRect = dockMenuRect,
+                dockGamesRect = dockGamesRect
             )
         }
 
@@ -500,22 +524,34 @@ data class Fold3DSGeometry(
                 bottomScreenRect.bottom + bezelPad
             )
 
-            // Minimal upper-corner L / R pads
+            // Minimal hinge-level L / R pads on cover screen too
             val edgeMargin = 6f * dp
-            val lW = (w * 0.22f * shoulderScale).coerceIn(48f * dp, 96f * dp)
+            val lW = (w * 0.21f * shoulderScale).coerceIn(48f * dp, 96f * dp)
             val lH = (34f * dp * shoulderScale).coerceIn(28f * dp, 52f * dp)
-            val lRect = RectF(edgeMargin, edgeMargin, edgeMargin + lW, edgeMargin + lH)
-            val rRect = RectF(w - edgeMargin - lW, edgeMargin, w - edgeMargin, edgeMargin + lH)
+            val lTop = hingeRect.centerY() - lH * 0.5f
+            val lRect = RectF(edgeMargin, lTop, edgeMargin + lW, lTop + lH)
+            val rRect = RectF(w - edgeMargin - lW, lTop, w - edgeMargin, lTop + lH)
             val zlRect = if (showZlZr) {
-                RectF(lRect.right + 6f * dp, edgeMargin, lRect.right + 6f * dp + lW * 0.72f, edgeMargin + lH * 0.85f)
+                val zH = lH * 0.78f
+                val zTop = (lRect.top - 6f * dp - zH).coerceAtLeast(edgeMargin)
+                RectF(edgeMargin, zTop, edgeMargin + lW * 0.72f, zTop + zH)
             } else {
                 null
             }
             val zrRect = if (showZlZr) {
-                RectF(rRect.left - 6f * dp - lW * 0.72f, edgeMargin, rRect.left - 6f * dp, edgeMargin + lH * 0.85f)
+                val zH = lH * 0.78f
+                val zTop = (rRect.top - 6f * dp - zH).coerceAtLeast(edgeMargin)
+                RectF(w - edgeMargin - lW * 0.72f, zTop, w - edgeMargin, zTop + zH)
             } else {
                 null
             }
+
+            // Compact top-corner quick dock buttons (since L/R sit at the hinge)
+            val topDockW = (w * 0.22f).coerceIn(58f * dp, 84f * dp)
+            val topDockH = 22f * dp
+            val topDockY = ((topBezelRect.top - topDockH) * 0.5f).coerceAtLeast(4f * dp)
+            val dockMenuRect = RectF(edgeMargin, topDockY, edgeMargin + topDockW, topDockY + topDockH)
+            val dockGamesRect = RectF(w - edgeMargin - topDockW, topDockY, w - edgeMargin, topDockY + topDockH)
 
             // Full-width physical controls deck underneath the bottom screen
             val controlsTop = bottomBezelRect.bottom + 12f * dp
@@ -624,7 +660,9 @@ data class Fold3DSGeometry(
                 faceButtonRadius = faceButtonRadius,
                 startRect = startRect,
                 selectRect = selectRect,
-                homeRect = homeRect
+                homeRect = homeRect,
+                dockMenuRect = dockMenuRect,
+                dockGamesRect = dockGamesRect
             )
         }
 
