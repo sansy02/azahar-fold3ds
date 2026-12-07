@@ -1,0 +1,334 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/fold3ds_home_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <!-- ==================== 3DS TOP SCREEN WINDOW ==================== -->
+    <!-- Positioned dynamically to match Fold3DSGeometry.topScreenRect pixel-for-pixel -->
+    <FrameLayout
+        android:id="@+id/top_screen_container"
+        android:layout_width="320dp"
+        android:layout_height="192dp"
+        android:background="@drawable/bg_fold3ds_top_light"
+        android:clipChildren="true"
+        android:clipToPadding="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <!-- Authentic 3DS Top Status Bar -->
+            <LinearLayout
+                android:id="@+id/top_status_bar"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:background="#200B1B2E"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp">
+
+                <TextView
+                    android:id="@+id/text_top_brand"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:text="@string/fold3ds_top_brand"
+                    android:textColor="#17324D"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/text_top_driver_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="1dp"
+                    android:textColor="#0072A3"
+                    android:textSize="9.5sp"
+                    tools:text="Vulkan · RF" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <TextView
+                    android:id="@+id/text_top_battery"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#2C4A66"
+                    android:textSize="10.5sp"
+                    tools:text="92%" />
+
+                <TextView
+                    android:id="@+id/text_top_clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#17324D"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    tools:text="14:30" />
+            </LinearLayout>
+
+            <!-- Center Animated 3D Banner Stage -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="6dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/banner_icon_card"
+                    android:layout_width="82dp"
+                    android:layout_height="82dp"
+                    app:cardBackgroundColor="#FFFFFFFF"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="8dp"
+                    app:strokeColor="#5500A8E8"
+                    app:strokeWidth="2dp">
+
+                    <FrameLayout
+                        android:id="@+id/banner_icon_frame"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent">
+
+                        <ImageView
+                            android:id="@+id/image_banner_icon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@null"
+                            android:scaleType="centerCrop"
+                            tools:src="@drawable/ic_home" />
+                    </FrameLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:id="@+id/text_banner_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="#10253B"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="The Legend of Zelda: Ocarina of Time 3D" />
+
+                <TextView
+                    android:id="@+id/text_banner_subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="#476480"
+                    android:textSize="11.5sp"
+                    tools:text="Nintendo · JPN/USA · 3DS" />
+
+                <TextView
+                    android:id="@+id/text_banner_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="2dp"
+                    android:textColor="#0072A3"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold"
+                    tools:text="按 A 键或点击启动" />
+            </LinearLayout>
+
+            <!-- Bottom Control Hints Strip -->
+            <TextView
+                android:id="@+id/text_top_hints"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:background="#1A0B1B2E"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/fold3ds_top_hints"
+                android:textColor="#3B5570"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- ==================== 3DS BOTTOM TOUCH SCREEN WINDOW ==================== -->
+    <!-- Positioned dynamically to match Fold3DSGeometry.bottomScreenRect pixel-for-pixel -->
+    <LinearLayout
+        android:id="@+id/bottom_screen_container"
+        android:layout_width="240dp"
+        android:layout_height="180dp"
+        android:background="#EEF4FA"
+        android:clipChildren="true"
+        android:clipToPadding="true"
+        android:orientation="vertical">
+
+        <!-- Bottom Screen Mini Header: Category Tabs + Grid Zoom + Refresh -->
+        <LinearLayout
+            android:id="@+id/bottom_header_bar"
+            android:layout_width="match_parent"
+            android:layout_height="30dp"
+            android:background="#180D2238"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="6dp">
+
+            <TextView
+                android:id="@+id/tab_filter_all"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_fold3ds_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="@string/fold3ds_tab_all"
+                android:textColor="#006A99"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tab_filter_games"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="@string/fold3ds_tab_games"
+                android:textColor="#4B6580"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/tab_filter_system"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginStart="4dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="8dp"
+                android:text="@string/fold3ds_tab_system"
+                android:textColor="#4B6580"
+                android:textSize="10sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/button_grid_zoom"
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:background="@drawable/bg_fold3ds_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="3×"
+                android:textColor="#006A99"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/button_refresh_grid"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/fold3ds_refresh_library"
+                android:padding="3dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_refresh"
+                app:tint="#34506B" />
+        </LinearLayout>
+
+        <!-- Authentic Horizontal 3DS Home Icon Grid -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/home_grid_recycler"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:overScrollMode="ifContentScrolls"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp" />
+
+        <!-- Bottom Screen Action Dock (Options + Launch) -->
+        <LinearLayout
+            android:id="@+id/bottom_action_dock"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:background="#180D2238"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp">
+
+            <TextView
+                android:id="@+id/button_tile_options"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_fold3ds_pill"
+                android:clickable="true"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/fold3ds_action_options"
+                android:textColor="#1F4060"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/button_tile_launch"
+                android:layout_width="0dp"
+                android:layout_height="24dp"
+                android:layout_weight="1.4"
+                android:background="@drawable/bg_fold3ds_launch_btn"
+                android:clickable="true"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/fold3ds_action_launch"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ==================== SHARED 3DS CONSOLE SHELL OVERLAY ==================== -->
+    <org.citra.citra_emu.fold3ds.Fold3DSShellView
+        android:id="@+id/fold3ds_home_shell"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

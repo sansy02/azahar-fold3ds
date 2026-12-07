@@ -837,4 +837,86 @@
     <string name="emulation_occupied_quicksave_slot">快速保存 - %1$tF %1$tR</string>
     <string name="quickload_not_found">没有可用的快速保存。</string>
 
+    <!-- Azahar Fold 3DS 折叠屏仿真外壳、触感与双屏系统前端 -->
+    <string name="fold3ds_enter_desktop">进入 3DS 双屏仿真桌面</string>
+    <string name="fold3ds_enter_desktop_desc">切换到内置的 3DS 仿真机身外壳与双屏主桌面前端</string>
+    <string name="fold3ds_top_brand">Azahar Fold 3DS</string>
+    <string name="fold3ds_driver_default_badge">Vulkan · RF 引擎</string>
+    <string name="fold3ds_top_hints">Ⓐ 启动 · Ⓨ 选项 · Ⓧ 缩放 · L/R 切换分类 · HOME 快捷菜单</string>
+    <string name="fold3ds_tab_all">全部</string>
+    <string name="fold3ds_tab_games">游戏</string>
+    <string name="fold3ds_tab_system">系统与工具</string>
+    <string name="fold3ds_refresh_library">刷新游戏库</string>
+    <string name="fold3ds_refreshing_library">正在刷新 3DS 游戏与系统列表…</string>
+    <string name="fold3ds_action_launch">启动游玩</string>
+    <string name="fold3ds_action_open">打开</string>
+    <string name="fold3ds_action_options">选项</string>
+    <string name="fold3ds_action_manage">管理</string>
+    <string name="fold3ds_action_quick_menu">快捷菜单</string>
+    <string name="fold3ds_action_boot_home">进入真实系统</string>
+    <string name="fold3ds_action_download">前往下载</string>
+    <string name="fold3ds_game_ready">3DS 游戏已就绪</string>
+    <string name="fold3ds_badge_press_a_play">按 A 键或再次点击即可启动</string>
+    <string name="fold3ds_badge_system_title">3DS 原生系统应用</string>
+    <string name="fold3ds_badge_system_tool">Azahar Fold 内置工具</string>
+    <string name="fold3ds_badge_real_home_ready">真实 3DS 官方系统已就绪</string>
+    <string name="fold3ds_badge_download_needed">需先下载官方系统文件</string>
+    <string name="fold3ds_real_home_title">真实 3DS 原生主菜单</string>
+    <string name="fold3ds_real_home_ready_desc">启动完整的模拟任天堂 3DS 原生系统桌面（%1$s）</string>
+    <string name="fold3ds_real_home_missing_desc">尚未下载系统文件，点击即可通过 NUS 一键下载官方 3DS 系统</string>
+    <string name="fold3ds_insert_cartridge">插入为卡带（供真实 3DS 主菜单识别）</string>
+    <string name="fold3ds_eject_cartridge">弹出当前卡带</string>
+
+    <string name="fold3ds_applet_azahar_settings">模拟器设置 (RF)</string>
+    <string name="fold3ds_applet_azahar_settings_desc">配置骁龙 Vulkan 优化、下屏独立分辨率、超采样、音频与语言</string>
+    <string name="fold3ds_applet_download_sys">下载官方系统文件</string>
+    <string name="fold3ds_applet_download_sys_desc">内置 NUS 下载器，无需实体 3DS 即可补齐完整系统文件与原生桌面</string>
+    <string name="fold3ds_applet_shell_settings">机身外壳与触感</string>
+    <string name="fold3ds_applet_shell_settings_desc">切换 New 3DS 配色、调整顶部 L/R 热区、微调 Z Fold7 线性马达手感</string>
+    <string name="fold3ds_applet_gpu_driver">GPU 驱动管理</string>
+    <string name="fold3ds_applet_gpu_driver_desc">安装或切换 Adreno Turnip 开源 Vulkan 驱动</string>
+    <string name="fold3ds_applet_game_folders">添加游戏目录</string>
+    <string name="fold3ds_applet_game_folders_desc">选择存放 .3ds / .z3ds / .cci 游戏镜像的文件夹</string>
+    <string name="fold3ds_applet_install_cia">安装 CIA / 更新 / DLC</string>
+    <string name="fold3ds_applet_install_cia_desc">安装 .cia 或 .zcia 格式的游戏本体、补丁与扩展内容</string>
+    <string name="fold3ds_applet_system_manage">真实 3DS 系统管理</string>
+    <string name="fold3ds_applet_system_manage_desc">切换多区 3DS 原生系统启动项、初次引导向导与 Artic Base</string>
+    <string name="fold3ds_applet_classic_list">经典列表视图</string>
+    <string name="fold3ds_applet_classic_list_desc">临时切换到 Azahar 传统搜索与经典列表界面</string>
+
+    <string name="fold3ds_skin_pearl_white">New 3DS 珍珠白</string>
+    <string name="fold3ds_skin_metallic_black">New 3DS 金属黑</string>
+    <string name="fold3ds_skin_sfc_grey">超任 SFC 灰</string>
+    <string name="fold3ds_skin_mint_white">薄荷白</string>
+
+    <string name="fold3ds_settings_title">3DS 机身外壳与触感设置</string>
+    <string name="fold3ds_settings_skin_section">机身配色主题</string>
+    <string name="fold3ds_settings_enable_shell">游玩时启用 3DS 仿真机身遮罩</string>
+    <string name="fold3ds_settings_enable_frontend">打开软件自动进入 3DS 双屏仿真桌面</string>
+    <string name="fold3ds_settings_auto_boot_real_home">开机直接启动真实 3DS 原生主菜单（需先下载系统）</string>
+    <string name="fold3ds_settings_orientation_section">折叠屏游玩方向</string>
+    <string name="fold3ds_orient_portrait">竖屏展开（Z Fold7 推荐）</string>
+    <string name="fold3ds_orient_auto">自动旋转</string>
+    <string name="fold3ds_orient_landscape">横屏翻盖</string>
+    <string name="fold3ds_settings_controls_section">虚拟实体按键调校</string>
+    <string name="fold3ds_settings_show_c_stick">显示 New 3DS 右侧 C-Stick 小摇杆</string>
+    <string name="fold3ds_settings_show_zl_zr">在顶部肩键下方显示 ZL / ZR 扩展区</string>
+    <string name="fold3ds_settings_shoulder_scale">顶部 L/R 触控区大小：%1$d%%</string>
+    <string name="fold3ds_settings_controls_scale">机身实体按键缩放：%1$d%%</string>
+    <string name="fold3ds_settings_haptics_section">Z Fold7 线性马达触感调校</string>
+    <string name="fold3ds_settings_haptic_enable">开启真实按键触感震动</string>
+    <string name="fold3ds_settings_haptic_intensity">震动反馈强度：%1$d%%</string>
+    <string name="fold3ds_settings_test_haptic">实时试震</string>
+    <string name="fold3ds_settings_haptic_release">松手回弹微动（模拟实体锅仔片）</string>
+    <string name="fold3ds_settings_haptic_stick_edge">摇杆推至边缘触感提示</string>
+
+    <string name="fold3ds_quick_resume">继续游戏</string>
+    <string name="fold3ds_quick_save_state">即时存档</string>
+    <string name="fold3ds_quick_load_state">即时读档</string>
+    <string name="fold3ds_quick_shell_settings">更换机身皮肤与触感设置</string>
+    <string name="fold3ds_quick_azahar_settings">Azahar RF 画面与性能设置</string>
+    <string name="fold3ds_quick_send_real_home">发送真实 3DS HOME 键信号</string>
+    <string name="fold3ds_quick_full_drawer">打开完整模拟器侧边菜单</string>
+    <string name="fold3ds_quick_exit_to_home">退出游戏并返回 3DS 桌面</string>
+
     </resources>

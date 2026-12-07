@@ -2,7 +2,34 @@
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/home_navigation"
-    app:startDestination="@id/gamesFragment">
+    app:startDestination="@id/fold3dsHomeFragment">
+
+    <fragment
+        android:id="@+id/fold3dsHomeFragment"
+        android:name="org.citra.citra_emu.fold3ds.Fold3DSHomeFragment"
+        android:label="Fold3DSHomeFragment">
+        <action
+            android:id="@+id/action_fold3dsHomeFragment_to_systemFilesDownloadFragment"
+            app:destination="@id/systemFilesDownloadFragment" />
+        <action
+            android:id="@+id/action_fold3dsHomeFragment_to_systemFilesFragment"
+            app:destination="@id/systemFilesFragment" />
+        <action
+            android:id="@+id/action_fold3dsHomeFragment_to_driverManagerFragment"
+            app:destination="@id/driverManagerFragment" />
+        <action
+            android:id="@+id/action_fold3dsHomeFragment_to_gamesFragment"
+            app:destination="@id/gamesFragment" />
+        <action
+            android:id="@+id/action_fold3dsHomeFragment_to_aboutFragment"
+            app:destination="@id/aboutFragment" />
+    </fragment>
+
+    <action
+        android:id="@+id/action_global_fold3dsHomeFragment"
+        app:destination="@id/fold3dsHomeFragment"
+        app:popUpTo="@id/home_navigation"
+        app:popUpToInclusive="true" />
 
     <fragment
         android:id="@+id/gamesFragment"
@@ -34,6 +61,11 @@
         <action
             android:id="@+id/action_firstTimeSetupFragment_to_gamesFragment"
             app:destination="@id/gamesFragment"
+            app:popUpTo="@id/firstTimeSetupFragment"
+            app:popUpToInclusive="true" />
+        <action
+            android:id="@+id/action_firstTimeSetupFragment_to_fold3dsHomeFragment"
+            app:destination="@id/fold3dsHomeFragment"
             app:popUpTo="@id/firstTimeSetupFragment"
             app:popUpToInclusive="true" />
     </fragment>

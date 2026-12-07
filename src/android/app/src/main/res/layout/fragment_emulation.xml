@@ -34,6 +34,15 @@
             android:focusableInTouchMode="true"
             android:visibility="invisible" />
 
+        <!-- Azahar Fold 3DS realistic console shell + tactile controls overlay -->
+        <org.citra.citra_emu.fold3ds.Fold3DSShellView
+            android:id="@+id/fold3ds_shell_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:defaultFocusHighlightEnabled="false"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/done_control_config"
             style="@style/Widget.Material3.Button.ElevatedButton"

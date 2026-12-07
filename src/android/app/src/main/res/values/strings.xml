@@ -1239,4 +1239,86 @@
     <string name="update_error_other_key">the download is not signed with this app\'s key</string>
     <string name="update_error_not_newer">the download is not a later build than this app</string>
 
+    <!-- Azahar Fold 3DS Shell, Haptics & Integrated Dual-Screen Frontend -->
+    <string name="fold3ds_enter_desktop">Enter 3DS Dual-Screen Desktop</string>
+    <string name="fold3ds_enter_desktop_desc">Switch to the built-in Nintendo 3DS console shell and dual-screen OS frontend</string>
+    <string name="fold3ds_top_brand">Azahar Fold 3DS</string>
+    <string name="fold3ds_driver_default_badge">Vulkan · RF</string>
+    <string name="fold3ds_top_hints">A Launch · Y Options · X Zoom · L/R Filter · HOME Quick Menu</string>
+    <string name="fold3ds_tab_all">All</string>
+    <string name="fold3ds_tab_games">Games</string>
+    <string name="fold3ds_tab_system">System</string>
+    <string name="fold3ds_refresh_library">Refresh library</string>
+    <string name="fold3ds_refreshing_library">Refreshing game library…</string>
+    <string name="fold3ds_action_launch">Launch</string>
+    <string name="fold3ds_action_open">Open</string>
+    <string name="fold3ds_action_options">Options</string>
+    <string name="fold3ds_action_manage">Manage</string>
+    <string name="fold3ds_action_quick_menu">Quick Menu</string>
+    <string name="fold3ds_action_boot_home">Boot 3DS OS</string>
+    <string name="fold3ds_action_download">Download</string>
+    <string name="fold3ds_game_ready">3DS Title Ready</string>
+    <string name="fold3ds_badge_press_a_play">Press A or tap to play</string>
+    <string name="fold3ds_badge_system_title">3DS System App</string>
+    <string name="fold3ds_badge_system_tool">Azahar Fold Tool</string>
+    <string name="fold3ds_badge_real_home_ready">Official 3DS HOME Menu Ready</string>
+    <string name="fold3ds_badge_download_needed">Download System Files First</string>
+    <string name="fold3ds_real_home_title">Nintendo 3DS HOME Menu</string>
+    <string name="fold3ds_real_home_ready_desc">Boot the real emulated Nintendo 3DS system menu (%1$s)</string>
+    <string name="fold3ds_real_home_missing_desc">Download official 3DS system files via NUS to boot the real 3DS HOME Menu</string>
+    <string name="fold3ds_insert_cartridge">Insert as Game Card</string>
+    <string name="fold3ds_eject_cartridge">Eject Game Card</string>
+
+    <string name="fold3ds_applet_azahar_settings">Azahar RF Settings</string>
+    <string name="fold3ds_applet_azahar_settings_desc">Configure Snapdragon Vulkan renderer, upscaling, audio, and system options</string>
+    <string name="fold3ds_applet_download_sys">Download 3DS System Files</string>
+    <string name="fold3ds_applet_download_sys_desc">Download official Nintendo 3DS system files directly from NUS</string>
+    <string name="fold3ds_applet_shell_settings">3DS Shell &amp; Haptics</string>
+    <string name="fold3ds_applet_shell_settings_desc">Customize 3DS console shell finish, L/R pads, Z Fold7 motor feel, and startup mode</string>
+    <string name="fold3ds_applet_gpu_driver">GPU Driver Manager</string>
+    <string name="fold3ds_applet_gpu_driver_desc">Install or switch custom Adreno / Turnip Vulkan drivers</string>
+    <string name="fold3ds_applet_game_folders">Game Folders</string>
+    <string name="fold3ds_applet_game_folders_desc">Add or manage folders containing .3ds / .z3ds / .cci ROMs</string>
+    <string name="fold3ds_applet_install_cia">Install CIA / DLC</string>
+    <string name="fold3ds_applet_install_cia_desc">Install .cia or .zcia games, updates, and DLC packages</string>
+    <string name="fold3ds_applet_system_manage">3DS System Manager</string>
+    <string name="fold3ds_applet_system_manage_desc">Manage regional 3DS HOME Menu boots, initial setup, and Artic Base</string>
+    <string name="fold3ds_applet_classic_list">Classic Game List</string>
+    <string name="fold3ds_applet_classic_list_desc">Switch to the standard Azahar search and list interface</string>
+
+    <string name="fold3ds_skin_pearl_white">Pearl White</string>
+    <string name="fold3ds_skin_metallic_black">Metallic Black</string>
+    <string name="fold3ds_skin_sfc_grey">SFC Grey</string>
+    <string name="fold3ds_skin_mint_white">Mint White</string>
+
+    <string name="fold3ds_settings_title">3DS Shell &amp; Haptics Settings</string>
+    <string name="fold3ds_settings_skin_section">Console Shell Finish</string>
+    <string name="fold3ds_settings_enable_shell">Enable Realistic 3DS Shell Mask in Gameplay</string>
+    <string name="fold3ds_settings_enable_frontend">Boot into Dual-Screen 3DS Desktop on Launch</string>
+    <string name="fold3ds_settings_auto_boot_real_home">Auto-Boot Real 3DS HOME Menu on Startup</string>
+    <string name="fold3ds_settings_orientation_section">Foldable Gameplay Orientation</string>
+    <string name="fold3ds_orient_portrait">Portrait Unfolded (Z Fold7)</string>
+    <string name="fold3ds_orient_auto">Auto / Sensor</string>
+    <string name="fold3ds_orient_landscape">Landscape Clamshell</string>
+    <string name="fold3ds_settings_controls_section">Shell Controls &amp; Triggers</string>
+    <string name="fold3ds_settings_show_c_stick">Show New 3DS C-Stick Nub</string>
+    <string name="fold3ds_settings_show_zl_zr">Show Upper ZL / ZR Touch Pads</string>
+    <string name="fold3ds_settings_shoulder_scale">Upper L/R Touch Zone Size: %1$d%%</string>
+    <string name="fold3ds_settings_controls_scale">Physical Controls Scale: %1$d%%</string>
+    <string name="fold3ds_settings_haptics_section">Linear Motor Tactile Haptics</string>
+    <string name="fold3ds_settings_haptic_enable">Enable Tactile Button Haptics</string>
+    <string name="fold3ds_settings_haptic_intensity">Haptic Intensity: %1$d%%</string>
+    <string name="fold3ds_settings_test_haptic">Test Feel</string>
+    <string name="fold3ds_settings_haptic_release">Dome-Switch Release Micro-Tick</string>
+    <string name="fold3ds_settings_haptic_stick_edge">Circle Pad Outer Rim Detent</string>
+
+    <string name="fold3ds_quick_resume">Resume Game</string>
+    <string name="fold3ds_quick_save_state">Save State</string>
+    <string name="fold3ds_quick_load_state">Load State</string>
+    <string name="fold3ds_quick_shell_settings">3DS Shell &amp; Haptics Settings</string>
+    <string name="fold3ds_quick_azahar_settings">Azahar RF Settings</string>
+    <string name="fold3ds_quick_send_real_home">Send Real 3DS HOME Button</string>
+    <string name="fold3ds_quick_full_drawer">Open Full Emulator Drawer</string>
+    <string name="fold3ds_quick_exit_to_home">Return to 3DS Desktop</string>
+
 </resources>

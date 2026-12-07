@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/tile_root"
+    android:layout_width="76dp"
+    android:layout_height="76dp"
+    android:padding="4dp">
+
+    <FrameLayout
+        android:id="@+id/tile_selection_ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="3dp">
+
+        <FrameLayout
+            android:id="@+id/tile_card"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_fold3ds_tile_frame"
+            android:clipToOutline="true"
+            android:elevation="2dp">
+
+            <ImageView
+                android:id="@+id/image_tile_icon"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                tools:src="@drawable/ic_home" />
+
+            <TextView
+                android:id="@+id/text_tile_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="2dp"
+                android:background="#CC0E2338"
+                android:paddingHorizontal="3dp"
+                android:paddingVertical="1dp"
+                android:textColor="#FFFFFFFF"
+                android:textSize="7.5sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="SYS"
+                tools:visibility="visible" />
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

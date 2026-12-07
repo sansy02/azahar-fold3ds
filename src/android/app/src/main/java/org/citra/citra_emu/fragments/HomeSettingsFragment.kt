@@ -43,6 +43,8 @@ import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.features.updatechecker.UpdateChecker
+import org.citra.citra_emu.fold3ds.Fold3DSPreferences
+import org.citra.citra_emu.fold3ds.Fold3DSSettingsDialogFragment
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.model.HomeSetting
 import org.citra.citra_emu.ui.main.MainActivity
@@ -87,6 +89,27 @@ class HomeSettingsFragment : Fragment() {
         mainActivity = requireActivity() as MainActivity
 
         val optionsList = listOfNotNull(
+            HomeSetting(
+                R.string.fold3ds_enter_desktop,
+                R.string.fold3ds_enter_desktop_desc,
+                R.drawable.ic_home,
+                {
+                    Fold3DSPreferences.setFrontendEnabled(requireContext(), true)
+                    parentFragmentManager.primaryNavigationFragment?.findNavController()
+                        ?.navigate(R.id.action_global_fold3dsHomeFragment)
+                }
+            ),
+            HomeSetting(
+                R.string.fold3ds_settings_title,
+                R.string.fold3ds_applet_shell_settings_desc,
+                R.drawable.ic_palette,
+                {
+                    Fold3DSSettingsDialogFragment().show(
+                        parentFragmentManager,
+                        Fold3DSSettingsDialogFragment.TAG
+                    )
+                }
+            ),
             HomeSetting(
                 R.string.grid_menu_core_settings,
                 R.string.settings_description,

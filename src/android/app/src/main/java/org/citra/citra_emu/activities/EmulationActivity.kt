@@ -45,6 +45,7 @@ import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.model.StringSetting
 import org.citra.citra_emu.features.settings.model.TextureFilter
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fragments.EmulationFragment
 import org.citra.citra_emu.fragments.MessageDialogFragment
 import org.citra.citra_emu.model.Game
@@ -418,7 +419,9 @@ class EmulationActivity : AppCompatActivity() {
         val attributes = window.attributes
 
         attributes.layoutInDisplayCutoutMode =
-            if (CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
+            if (Fold3DSPreferences.isShellEnabled(this) ||
+                CitraSettings.activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)
+            ) {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             } else {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
@@ -436,7 +439,11 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     fun applyOrientationSettings() {
-        requestedOrientation = CitraSettings.activeSettings.get(IntSetting.ORIENTATION_OPTION)
+        requestedOrientation = if (Fold3DSPreferences.isShellEnabled(this)) {
+            Fold3DSPreferences.toRequestedActivityOrientation(this)
+        } else {
+            CitraSettings.activeSettings.get(IntSetting.ORIENTATION_OPTION)
+        }
     }
 
     // Gets button presses

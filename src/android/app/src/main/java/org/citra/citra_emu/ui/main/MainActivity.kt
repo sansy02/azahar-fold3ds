@@ -25,6 +25,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -52,6 +53,7 @@ import org.citra.citra_emu.features.input.GamepadHelper
 import org.citra.citra_emu.features.settings.model.CitraSettings
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fragments.GrantMissingFilesystemPermissionFragment
 import org.citra.citra_emu.fragments.GrantMissingLanPermissionFragment
 import org.citra.citra_emu.fragments.SelectUserDirectoryDialogFragment
@@ -313,11 +315,36 @@ class MainActivity :
     }
 
     fun finishSetup(navController: NavController) {
-        navController.navigate(R.id.action_firstTimeSetupFragment_to_gamesFragment)
+        if (Fold3DSPreferences.isFrontendEnabled(this)) {
+            navController.navigate(R.id.action_firstTimeSetupFragment_to_fold3dsHomeFragment)
+        } else {
+            navController.navigate(R.id.action_firstTimeSetupFragment_to_gamesFragment)
+        }
         (binding.navigationView as NavigationBarView).setupWithNavController(navController)
         SettingsFile.loadGlobalSettings(CitraSettings.activeSettings)
         GamepadHelper.migrateGamepadSharedPrefsToActiveSettings()
         SettingsFile.resetNativeExecutionOnce(CitraSettings.activeSettings)
+    }
+
+    fun setFold3DSImmersiveMode(immersive: Boolean) {
+        val attributes = window.attributes
+        attributes.layoutInDisplayCutoutMode = if (immersive) {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        } else {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        }
+        window.attributes = attributes
+
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (immersive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            binding.navigationBarShade.visibility = View.GONE
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            binding.navigationBarShade.visibility = View.VISIBLE
+        }
     }
 
     private fun setUpNavigation(savedInstanceState: Bundle?, navController: NavController) {

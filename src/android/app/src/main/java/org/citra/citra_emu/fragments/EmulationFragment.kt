@@ -50,6 +50,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.preference.PreferenceManager
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import android.graphics.Rect
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.slider.Slider
@@ -77,6 +80,10 @@ import org.citra.citra_emu.features.settings.model.GraphicsAPI
 import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSGeometry
+import org.citra.citra_emu.fold3ds.Fold3DSPreferences
+import org.citra.citra_emu.fold3ds.Fold3DSSettingsDialogFragment
+import org.citra.citra_emu.fold3ds.Fold3DSShellView
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
@@ -118,6 +125,11 @@ class EmulationFragment :
 
     // Only used if a game is passed through intent on google play variant
     private var gameFd: Int? = null
+
+    private var lastSurfaceWidth: Int = 0
+    private var lastSurfaceHeight: Int = 0
+    private var currentFoldBounds: Rect? = null
+    private var currentFoldHorizontal: Boolean = false
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -206,6 +218,7 @@ class EmulationFragment :
             return
         }
         binding.surfaceEmulation.holder.addCallback(this)
+        setupFold3DSShell()
         binding.doneControlConfig.setOnClickListener {
             binding.doneControlConfig.visibility = View.GONE
             binding.surfaceInputOverlay.setIsInEditMode(false)
@@ -221,6 +234,9 @@ class EmulationFragment :
         binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
         binding.drawerLayout.addDrawerListener(object : DrawerListener {
             override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
+                if (slideOffset > 0f) {
+                    binding.fold3dsShellView.releaseAllInputs()
+                }
                 binding.surfaceInputOverlay.setDrawerShowing(slideOffset > 0f)
                 binding.surfaceInputOverlay.dispatchTouchEvent(
                     MotionEvent.obtain(
@@ -510,7 +526,7 @@ class EmulationFragment :
                     emulationViewModel.emulationStarted.collectLatest { started ->
                         if (started) {
                             ViewUtils.hideView(binding.loadingIndicator)
-                            ViewUtils.showView(binding.surfaceInputOverlay)
+                            updateFold3DSShellVisibility()
                             binding.inGameMenu.menu.findItem(R.id.menu_emulation_savestates)
                                 .setVisible(NativeLibrary.getSavestateInfo() != null)
                             binding.inGameMenu.menu.findItem(
@@ -573,6 +589,7 @@ class EmulationFragment :
     }
 
     override fun onPause() {
+        _binding?.fold3dsShellView?.releaseAllInputs()
         if (NativeLibrary.isRunning()) {
             emulationState.pause()
         }
@@ -797,6 +814,12 @@ class EmulationFragment :
 
         popupMenu.setOnMenuItemClickListener {
             when (it.itemId) {
+                R.id.menu_fold3ds_shell_settings -> {
+                    binding.drawerLayout.close()
+                    openFold3DSSettingsDialog(resumeOnDismiss = false)
+                    true
+                }
+
                 R.id.menu_show_overlay -> {
                     EmulationMenuSettings.showOverlay = !EmulationMenuSettings.showOverlay
                     binding.surfaceInputOverlay.refreshControls()
@@ -1811,6 +1834,11 @@ class EmulationFragment :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         Log.debug("[EmulationFragment] Surface changed. Resolution: " + width + "x" + height)
+        lastSurfaceWidth = width
+        lastSurfaceHeight = height
+        if (Fold3DSPreferences.isShellEnabled(requireContext())) {
+            applyFold3DSSurfaceLayout(width, height)
+        }
         emulationState.newSurface(holder.surface)
     }
 
@@ -1834,12 +1862,268 @@ class EmulationFragment :
     }
 
     private fun setInsets() {
-        if (!activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
+        if (!Fold3DSPreferences.isShellEnabled(requireContext()) &&
+            !activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)
+        ) {
             ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceEmulation, applyCutoutInsets)
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceInputOverlay, applyCutoutInsets)
         ViewCompat.setOnApplyWindowInsetsListener(binding.statsOverlay, applyCutoutInsets)
         ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
+    }
+
+    private fun setupFold3DSShell() {
+        val shellView = binding.fold3dsShellView
+        shellView.passThroughScreens = false
+        shellView.inputListener = object : Fold3DSShellView.ShellInputListener {
+            override fun onButtonChanged(buttonType: Int, pressed: Boolean) {
+                val state = if (pressed) {
+                    NativeLibrary.ButtonState.PRESSED
+                } else {
+                    NativeLibrary.ButtonState.RELEASED
+                }
+                NativeLibrary.onGamePadEvent(NativeLibrary.TOUCHSCREEN_DEVICE, buttonType, state)
+            }
+
+            override fun onAnalogStickChanged(stickType: Int, xAxis: Float, yAxis: Float) {
+                NativeLibrary.onGamePadMoveEvent(
+                    NativeLibrary.TOUCHSCREEN_DEVICE,
+                    stickType,
+                    xAxis,
+                    yAxis
+                )
+            }
+
+            override fun onHomeButtonPressed() {
+                showFold3DSHomeQuickMenu()
+            }
+
+            override fun onTouchScreenDown(x: Float, y: Float) {
+                NativeLibrary.onTouchEvent(x, y, true)
+            }
+
+            override fun onTouchScreenMove(x: Float, y: Float) {
+                NativeLibrary.onTouchMoved(x, y)
+            }
+
+            override fun onTouchScreenUp() {
+                NativeLibrary.onTouchEvent(0f, 0f, false)
+            }
+        }
+        shellView.geometryListener = object : Fold3DSShellView.GeometryListener {
+            override fun onGeometryUpdated(geometry: Fold3DSGeometry) {
+                if (Fold3DSPreferences.isShellEnabled(requireContext()) &&
+                    lastSurfaceWidth > 0 && lastSurfaceHeight > 0
+                ) {
+                    val isPortrait =
+                        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+                    geometry.applyToEmulatorSettings(isPortrait)
+                }
+            }
+        }
+
+        // Track Z Fold7 horizontal hinge bounds automatically in Clamshell / Flex Mode
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WindowInfoTracker.getOrCreate(requireActivity())
+                    .windowLayoutInfo(requireActivity())
+                    .collect { layoutInfo ->
+                        val feature = layoutInfo.displayFeatures
+                            .filterIsInstance<FoldingFeature>()
+                            .firstOrNull()
+                        val bounds = feature?.bounds
+                        val horizontal = feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
+                        currentFoldBounds = bounds
+                        currentFoldHorizontal = horizontal
+                        binding.fold3dsShellView.updateFoldingFeature(bounds, horizontal)
+                    }
+            }
+        }
+
+        updateFold3DSShellVisibility()
+    }
+
+    private fun updateFold3DSShellVisibility() {
+        val ctx = context ?: return
+        val useShell = Fold3DSPreferences.isShellEnabled(ctx)
+        if (useShell) {
+            binding.surfaceInputOverlay.visibility = View.GONE
+            binding.fold3dsShellView.visibility = View.VISIBLE
+            binding.fold3dsShellView.reloadPreferences()
+            if (lastSurfaceWidth > 0 && lastSurfaceHeight > 0) {
+                applyFold3DSSurfaceLayout(lastSurfaceWidth, lastSurfaceHeight)
+            }
+        } else {
+            binding.fold3dsShellView.releaseAllInputs()
+            binding.fold3dsShellView.visibility = View.GONE
+            if (emulationViewModel.emulationStarted.value) {
+                ViewUtils.showView(binding.surfaceInputOverlay)
+            }
+        }
+    }
+
+    private fun applyFold3DSSurfaceLayout(width: Int, height: Int) {
+        val ctx = context ?: return
+        if (width <= 0 || height <= 0) return
+        val g = Fold3DSGeometry.compute(
+            viewWidth = width,
+            viewHeight = height,
+            density = resources.displayMetrics.density,
+            foldBounds = currentFoldBounds,
+            isHorizontalFold = currentFoldHorizontal,
+            shoulderScale = Fold3DSPreferences.getShoulderScale(ctx),
+            controlsScale = Fold3DSPreferences.getControlsScale(ctx),
+            showCStick = Fold3DSPreferences.isShowCStick(ctx),
+            showZlZr = Fold3DSPreferences.isShowZlZr(ctx)
+        )
+        val isPortrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        g.applyToEmulatorSettings(isPortrait)
+    }
+
+    private fun showFold3DSHomeQuickMenu() {
+        if (!isAdded || !emulationViewModel.emulationStarted.value) return
+        val wasRunning = !emulationState.isPaused
+        if (wasRunning) {
+            emulationState.pause()
+        }
+        binding.fold3dsShellView.releaseAllInputs()
+
+        val hasSavestates = NativeLibrary.getSavestateInfo() != null
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        options.add(
+            getString(R.string.fold3ds_quick_resume) to {
+                if (wasRunning) emulationState.unpause()
+            }
+        )
+        if (hasSavestates) {
+            options.add(
+                getString(R.string.fold3ds_quick_save_state) to {
+                    showFold3DSSavestatePicker(isSaving = true, resumeAfter = wasRunning)
+                }
+            )
+            options.add(
+                getString(R.string.fold3ds_quick_load_state) to {
+                    showFold3DSSavestatePicker(isSaving = false, resumeAfter = wasRunning)
+                }
+            )
+        }
+        options.add(
+            getString(R.string.fold3ds_quick_shell_settings) to {
+                openFold3DSSettingsDialog(resumeOnDismiss = wasRunning)
+            }
+        )
+        options.add(
+            getString(R.string.fold3ds_quick_azahar_settings) to {
+                SettingsActivity.launch(requireContext(), SettingsFile.FILE_NAME_CONFIG, null, null)
+            }
+        )
+        options.add(
+            getString(R.string.fold3ds_quick_send_real_home) to {
+                if (wasRunning) emulationState.unpause()
+                NativeLibrary.onGamePadEvent(
+                    NativeLibrary.TOUCHSCREEN_DEVICE,
+                    NativeLibrary.ButtonType.BUTTON_HOME,
+                    NativeLibrary.ButtonState.PRESSED
+                )
+                binding.root.postDelayed({
+                    NativeLibrary.onGamePadEvent(
+                        NativeLibrary.TOUCHSCREEN_DEVICE,
+                        NativeLibrary.ButtonType.BUTTON_HOME,
+                        NativeLibrary.ButtonState.RELEASED
+                    )
+                }, 120L)
+            }
+        )
+        options.add(
+            getString(R.string.fold3ds_quick_full_drawer) to {
+                if (wasRunning) emulationState.unpause()
+                binding.drawerLayout.open()
+            }
+        )
+        options.add(
+            getString(R.string.fold3ds_quick_exit_to_home) to {
+                EmulationLifecycleUtil.closeGame()
+            }
+        )
+
+        val labels = options.map { it.first }.toTypedArray()
+        var handledAction = false
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(game.title.ifEmpty { getString(R.string.home_menu) })
+            .setItems(labels) { _, which ->
+                handledAction = true
+                options[which].second.invoke()
+            }
+            .setOnDismissListener {
+                if (!handledAction && wasRunning && isAdded) {
+                    emulationState.unpause()
+                }
+            }
+            .show()
+    }
+
+    private fun showFold3DSSavestatePicker(isSaving: Boolean, resumeAfter: Boolean) {
+        val savestates = NativeLibrary.getSavestateInfo() ?: run {
+            if (resumeAfter) emulationState.unpause()
+            return
+        }
+        val occupiedBySlot = savestates.associateBy { it.slot }
+        val labels = Array(NativeLibrary.SAVESTATE_SLOT_COUNT) { slot ->
+            val info = occupiedBySlot[slot]
+            when {
+                info != null && slot == NativeLibrary.QUICKSAVE_SLOT ->
+                    getString(R.string.emulation_occupied_quicksave_slot, info.time)
+                info != null ->
+                    getString(R.string.emulation_occupied_state_slot, slot, info.time)
+                slot == NativeLibrary.QUICKSAVE_SLOT ->
+                    getString(R.string.emulation_quicksave_slot)
+                else ->
+                    getString(R.string.emulation_empty_state_slot, slot)
+            }
+        }
+
+        val titleRes = if (isSaving) R.string.emulation_save_state else R.string.emulation_load_state
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(titleRes)
+            .setItems(labels) { _, slot ->
+                if (isSaving) {
+                    NativeLibrary.saveState(slot)
+                    Toast.makeText(context, getString(R.string.saving), Toast.LENGTH_SHORT).show()
+                } else if (occupiedBySlot.containsKey(slot)) {
+                    loadStateAndTell(slot)
+                    Toast.makeText(context, getString(R.string.loading), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(
+                        context,
+                        getString(R.string.emulation_empty_state_slot, slot),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                if (resumeAfter && isAdded) {
+                    emulationState.unpause()
+                }
+            }
+            .show()
+    }
+
+    private fun openFold3DSSettingsDialog(resumeOnDismiss: Boolean) {
+        val dialog = Fold3DSSettingsDialogFragment().apply {
+            onSettingsChanged = {
+                if (isAdded) {
+                    updateFold3DSShellVisibility()
+                    emulationActivity.applyOrientationSettings()
+                }
+            }
+            onDialogClosed = {
+                if (resumeOnDismiss && isAdded) {
+                    emulationState.unpause()
+                }
+            }
+        }
+        dialog.show(parentFragmentManager, Fold3DSSettingsDialogFragment.TAG)
     }
 
     private class EmulationState(private val gamePath: String) {
