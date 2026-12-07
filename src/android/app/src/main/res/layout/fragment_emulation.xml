@@ -34,6 +34,11 @@
             android:focusableInTouchMode="true"
             android:visibility="invisible" />
 
+        <!-- DDScitra / 3DS-native in-screen bottom overlay positioned strictly inside bottomScreenRect -->
+        <include
+            android:id="@+id/fold3ds_bottom_overlay_include"
+            layout="@layout/layout_fold3ds_bottom_overlay" />
+
         <!-- Azahar Fold 3DS realistic console shell + tactile controls overlay -->
         <org.citra.citra_emu.fold3ds.Fold3DSShellView
             android:id="@+id/fold3ds_shell_view"

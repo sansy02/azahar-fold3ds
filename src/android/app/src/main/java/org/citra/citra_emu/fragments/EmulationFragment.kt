@@ -80,6 +80,7 @@ import org.citra.citra_emu.features.settings.model.GraphicsAPI
 import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSBottomOverlayController
 import org.citra.citra_emu.fold3ds.Fold3DSFusionDashboardDialog
 import org.citra.citra_emu.fold3ds.Fold3DSGamePickerDialog
 import org.citra.citra_emu.fold3ds.Fold3DSGeometry
@@ -136,6 +137,8 @@ class EmulationFragment :
     private var lastSurfaceHeight: Int = 0
     private var currentFoldBounds: Rect? = null
     private var currentFoldHorizontal: Boolean = false
+    private var bottomOverlayController: Fold3DSBottomOverlayController? = null
+    private var overlayPausedEmulation: Boolean = false
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -470,6 +473,11 @@ class EmulationFragment :
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     if (!emulationViewModel.emulationStarted.value) {
+                        return
+                    }
+
+                    if (bottomOverlayController?.isShowing == true) {
+                        bottomOverlayController?.hide()
                         return
                     }
 
@@ -1881,8 +1889,234 @@ class EmulationFragment :
     private fun setupFold3DSShell() {
         val shellView = binding.fold3dsShellView
         shellView.passThroughScreens = false
+
+        bottomOverlayController = Fold3DSBottomOverlayController(
+            context = requireContext(),
+            binding = binding.fold3dsBottomOverlayInclude,
+            haptics = shellView.haptics,
+            scope = viewLifecycleOwner.lifecycleScope,
+            callbacks = object : Fold3DSBottomOverlayController.Callbacks {
+                override fun onOverlayVisibilityChanged(visible: Boolean) {
+                    if (_binding == null || !isAdded) return
+                    binding.fold3dsShellView.passThroughScreens = visible
+                    if (visible) {
+                        overlayPausedEmulation = !emulationState.isPaused
+                        if (overlayPausedEmulation) {
+                            emulationState.pause()
+                        }
+                        binding.fold3dsShellView.releaseAllInputs()
+                    } else {
+                        if (overlayPausedEmulation) {
+                            overlayPausedEmulation = false
+                            emulationState.unpause()
+                        }
+                    }
+                }
+
+                override fun onResolutionChanged(newScale: Int) {
+                    val matchedHome = Fold3DSHomeMenuHelper.findInstalledByGame(requireContext(), game)
+                    val isHome = matchedHome != null ||
+                        Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+                    val tid = if (game.titleId != 0L) {
+                        game.titleId
+                    } else {
+                        matchedHome?.titleId ?: NativeLibrary.getRunningTitleId()
+                    }
+                    Fold3DSHomeMenuHelper.updateRunningHomeMenuResolution(
+                        requireContext(),
+                        if (isHome) tid else 0L,
+                        newScale
+                    )
+                    Toast.makeText(
+                        requireContext(),
+                        getString(R.string.fold3ds_res_applied_toast, newScale),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                override fun onOpenAzaharSettings() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    SettingsActivity.launch(
+                        requireContext(),
+                        SettingsFile.FILE_NAME_CONFIG,
+                        null,
+                        null
+                    )
+                }
+
+                override fun onOpenShellSettings() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    openFold3DSSettingsDialog(resumeOnDismiss = overlayPausedEmulation)
+                    overlayPausedEmulation = false
+                }
+
+                override fun onOpenUpscaling() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    if (overlayPausedEmulation) {
+                        overlayPausedEmulation = false
+                        emulationState.unpause()
+                    }
+                    showScreenUpscalingDialog()
+                }
+
+                override fun onOpenRegionLanguage() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    val resume = overlayPausedEmulation
+                    overlayPausedEmulation = false
+                    showFold3DSRegionLanguageDialog(resumeAfter = resume)
+                }
+
+                override fun onOpenSaveState() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    val resume = overlayPausedEmulation
+                    overlayPausedEmulation = false
+                    showFold3DSSavestatePicker(isSaving = true, resumeAfter = resume)
+                }
+
+                override fun onOpenLoadState() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    val resume = overlayPausedEmulation
+                    overlayPausedEmulation = false
+                    showFold3DSSavestatePicker(isSaving = false, resumeAfter = resume)
+                }
+
+                override fun onOpenDownloadSystem() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    val resume = overlayPausedEmulation
+                    overlayPausedEmulation = false
+                    showFold3DSSystemDownloadDialog(resumeAfter = resume)
+                }
+
+                override fun onDownloadChineseNow() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    val resume = overlayPausedEmulation
+                    overlayPausedEmulation = false
+                    startNusSystemDownload(Fold3DSHomeMenuHelper.REGION_CHN, resumeAfter = resume)
+                }
+
+                override fun onOpenFullDrawer() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    if (overlayPausedEmulation) {
+                        overlayPausedEmulation = false
+                        emulationState.unpause()
+                    }
+                    binding.drawerLayout.open()
+                }
+
+                override fun onOpenGameFolders() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    if (overlayPausedEmulation) {
+                        overlayPausedEmulation = false
+                        emulationState.unpause()
+                    }
+                    GameFoldersDialogFragment().show(
+                        childFragmentManager,
+                        GameFoldersDialogFragment.TAG
+                    )
+                }
+
+                override fun onInstallCia() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    if (overlayPausedEmulation) {
+                        overlayPausedEmulation = false
+                        emulationState.unpause()
+                    }
+                    emulationActivity.ciaFileInstaller.launch(true)
+                }
+
+                override fun onSendRealHomeButton() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    if (overlayPausedEmulation) {
+                        overlayPausedEmulation = false
+                        emulationState.unpause()
+                    }
+                    NativeLibrary.onGamePadEvent(
+                        NativeLibrary.TOUCHSCREEN_DEVICE,
+                        NativeLibrary.ButtonType.BUTTON_HOME,
+                        NativeLibrary.ButtonState.PRESSED
+                    )
+                    binding.root.postDelayed({
+                        NativeLibrary.onGamePadEvent(
+                            NativeLibrary.TOUCHSCREEN_DEVICE,
+                            NativeLibrary.ButtonType.BUTTON_HOME,
+                            NativeLibrary.ButtonState.RELEASED
+                        )
+                    }, 120L)
+                }
+
+                override fun onReturnToRealHomeOrDesktop() {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    overlayPausedEmulation = false
+                    val isHome = Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+                    if (isHome) {
+                        Fold3DSPreferences.autoBootConsumedThisSession = true
+                        EmulationLifecycleUtil.closeGame()
+                    } else {
+                        val bestHome =
+                            Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+                        if (bestHome != null) {
+                            Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(
+                                requireContext(),
+                                bestHome
+                            )
+                            emulationActivity.switchToGame(
+                                Fold3DSHomeMenuHelper.createHomeMenuGame(
+                                    requireContext(),
+                                    bestHome
+                                ),
+                                forceRestart = true
+                            )
+                        } else {
+                            EmulationLifecycleUtil.closeGame()
+                        }
+                    }
+                }
+
+                override fun onLaunchGame(game: Game) {
+                    binding.fold3dsShellView.passThroughScreens = false
+                    overlayPausedEmulation = false
+                    preferences.edit()
+                        .putLong(game.keyLastPlayedTime, System.currentTimeMillis())
+                        .apply()
+                    emulationActivity.switchToGame(game)
+                }
+
+                override fun onCartridgeInserted(game: Game) {
+                    if (Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), this@EmulationFragment.game)) {
+                        val best = Fold3DSHomeMenuHelper.findInstalledByGame(
+                            requireContext(),
+                            this@EmulationFragment.game
+                        )
+                        if (best != null) {
+                            MaterialAlertDialogBuilder(requireContext())
+                                .setTitle(R.string.fold3ds_picker_reload_home_title)
+                                .setMessage(R.string.fold3ds_picker_reload_home_msg)
+                                .setPositiveButton(R.string.fold3ds_picker_reload_now) { _, _ ->
+                                    bottomOverlayController?.hide(notifyCallback = false)
+                                    binding.fold3dsShellView.passThroughScreens = false
+                                    overlayPausedEmulation = false
+                                    emulationActivity.switchToGame(
+                                        Fold3DSHomeMenuHelper.createHomeMenuGame(
+                                            requireContext(),
+                                            best
+                                        ),
+                                        forceRestart = true
+                                    )
+                                }
+                                .setNegativeButton(R.string.close, null)
+                                .show()
+                        }
+                    }
+                }
+            }
+        )
+
         shellView.inputListener = object : Fold3DSShellView.ShellInputListener {
             override fun onButtonChanged(buttonType: Int, pressed: Boolean) {
+                if (bottomOverlayController?.isShowing == true) {
+                    bottomOverlayController?.handleShellButton(buttonType, pressed)
+                    return
+                }
                 val state = if (pressed) {
                     NativeLibrary.ButtonState.PRESSED
                 } else {
@@ -1892,6 +2126,7 @@ class EmulationFragment :
             }
 
             override fun onAnalogStickChanged(stickType: Int, xAxis: Float, yAxis: Float) {
+                if (bottomOverlayController?.isShowing == true) return
                 NativeLibrary.onGamePadMoveEvent(
                     NativeLibrary.TOUCHSCREEN_DEVICE,
                     stickType,
@@ -1901,31 +2136,56 @@ class EmulationFragment :
             }
 
             override fun onHomeButtonPressed() {
-                showFold3DSFusionDashboard()
+                if (!emulationViewModel.emulationStarted.value) return
+                val ctrl = bottomOverlayController ?: return
+                if (ctrl.isShowing) {
+                    ctrl.hide()
+                } else {
+                    val isHome = Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+                    ctrl.show(Fold3DSBottomOverlayController.Tab.TOOLS, isHome)
+                }
             }
 
             override fun onDockMenuPressed() {
-                showFold3DSFusionDashboard()
+                if (!emulationViewModel.emulationStarted.value) return
+                val ctrl = bottomOverlayController ?: return
+                if (ctrl.isShowing && ctrl.activeTab == Fold3DSBottomOverlayController.Tab.TOOLS) {
+                    ctrl.hide()
+                } else {
+                    val isHome = Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+                    ctrl.show(Fold3DSBottomOverlayController.Tab.TOOLS, isHome)
+                }
             }
 
             override fun onDockGamesPressed() {
-                showFold3DSGamePicker(resumeOnDismiss = true)
+                if (!emulationViewModel.emulationStarted.value) return
+                val ctrl = bottomOverlayController ?: return
+                if (ctrl.isShowing && ctrl.activeTab == Fold3DSBottomOverlayController.Tab.GAMES) {
+                    ctrl.hide()
+                } else {
+                    val isHome = Fold3DSHomeMenuHelper.isRealHomeMenu(requireContext(), game)
+                    ctrl.show(Fold3DSBottomOverlayController.Tab.GAMES, isHome)
+                }
             }
 
             override fun onTouchScreenDown(x: Float, y: Float) {
+                if (bottomOverlayController?.isShowing == true) return
                 NativeLibrary.onTouchEvent(x, y, true)
             }
 
             override fun onTouchScreenMove(x: Float, y: Float) {
+                if (bottomOverlayController?.isShowing == true) return
                 NativeLibrary.onTouchMoved(x, y)
             }
 
             override fun onTouchScreenUp() {
+                if (bottomOverlayController?.isShowing == true) return
                 NativeLibrary.onTouchEvent(0f, 0f, false)
             }
         }
         shellView.geometryListener = object : Fold3DSShellView.GeometryListener {
             override fun onGeometryUpdated(geometry: Fold3DSGeometry) {
+                bottomOverlayController?.syncToGeometry(geometry)
                 if (Fold3DSPreferences.isShellEnabled(requireContext()) &&
                     lastSurfaceWidth > 0 && lastSurfaceHeight > 0
                 ) {
@@ -2001,10 +2261,14 @@ class EmulationFragment :
             binding.surfaceInputOverlay.visibility = View.GONE
             binding.fold3dsShellView.visibility = View.VISIBLE
             binding.fold3dsShellView.reloadPreferences()
+            bottomOverlayController?.applySkin()
+            binding.fold3dsShellView.geometry?.let { bottomOverlayController?.syncToGeometry(it) }
             if (lastSurfaceWidth > 0 && lastSurfaceHeight > 0) {
                 applyFold3DSSurfaceLayout(lastSurfaceWidth, lastSurfaceHeight)
             }
         } else {
+            bottomOverlayController?.hide(notifyCallback = false)
+            binding.fold3dsShellView.passThroughScreens = false
             binding.fold3dsShellView.releaseAllInputs()
             binding.fold3dsShellView.visibility = View.GONE
             if (emulationViewModel.emulationStarted.value) {

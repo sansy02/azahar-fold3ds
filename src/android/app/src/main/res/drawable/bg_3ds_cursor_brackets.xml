@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Iconic Nintendo 3DS HOME Menu 4-corner aqua-turquoise cursor brackets -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,18 L4,10 Q4,4 10,4 L18,4"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FF00C2FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,4 L54,4 Q60,4 60,10 L60,18"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FF00C2FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M4,46 L4,54 Q4,60 10,60 L18,60"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FF00C2FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,60 L54,60 Q60,60 60,54 L60,46"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FF00C2FF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -970,4 +970,25 @@
     <string name="fold3ds_picker_reload_home_msg">是否立即重新加载真实 3DS 原生主菜单，让新插入的卡带立刻出现在桌面卡槽中？</string>
     <string name="fold3ds_picker_reload_now">立即刷新</string>
 
+    <!-- v0.4.0 DDScitra / 3DS 原生风格下屏融合面板与空槽网格 -->
+    <string name="fold3ds_empty_slot_title">空软件图标位</string>
+    <string name="fold3ds_empty_slot_desc">添加 3DS 游戏目录或安装 CIA 后，游戏图标将自动排列在此处</string>
+    <string name="fold3ds_badge_empty_slot">按 A 键或点击添加游戏目录</string>
+    <string name="fold3ds_overlay_tab_tools">3DS 功能</string>
+    <string name="fold3ds_overlay_tab_games">游戏卡带</string>
+    <string name="fold3ds_overlay_chn_quick_banner">尚未安装官方简体中文系统（CHN）· 点此一键下载</string>
+    <string name="fold3ds_overlay_short_folder">+目录</string>
+    <string name="fold3ds_overlay_short_cia">+CIA</string>
+    <string name="fold3ds_overlay_send_home">真 HOME 键</string>
+    <string name="fold3ds_overlay_back_to_screen">返回画面</string>
+    <string name="fold3ds_overlay_insert_card">插卡到主菜单</string>
+    <string name="fold3ds_tool_rf">RF 设置</string>
+    <string name="fold3ds_tool_shell">外壳触感</string>
+    <string name="fold3ds_tool_upscale">超分超采样</string>
+    <string name="fold3ds_tool_lang">中文/区服</string>
+    <string name="fold3ds_tool_save">即时存档</string>
+    <string name="fold3ds_tool_load">即时读档</string>
+    <string name="fold3ds_tool_nus">下载中文系统</string>
+    <string name="fold3ds_tool_more">更多功能</string>
+
     </resources>

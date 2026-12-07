@@ -1372,4 +1372,25 @@
     <string name="fold3ds_picker_reload_home_msg">Reload the real 3DS HOME Menu now so the newly inserted Game Card appears immediately?</string>
     <string name="fold3ds_picker_reload_now">Reload Now</string>
 
+    <!-- v0.4.0 Authentic DDScitra / 3DS-Native Bottom-Screen Overlay & Grid -->
+    <string name="fold3ds_empty_slot_title">Empty 3DS Software Slot</string>
+    <string name="fold3ds_empty_slot_desc">Add a ROM folder or install CIA files to fill your 3DS HOME Menu</string>
+    <string name="fold3ds_badge_empty_slot">Press A to Add Game Folder</string>
+    <string name="fold3ds_overlay_tab_tools">3DS Menu</string>
+    <string name="fold3ds_overlay_tab_games">Games / Card</string>
+    <string name="fold3ds_overlay_chn_quick_banner">Chinese 3DS OS (CHN) not installed · Tap to download</string>
+    <string name="fold3ds_overlay_short_folder">+ Folder</string>
+    <string name="fold3ds_overlay_short_cia">+ CIA</string>
+    <string name="fold3ds_overlay_send_home">3DS HOME Key</string>
+    <string name="fold3ds_overlay_back_to_screen">Back to Screen</string>
+    <string name="fold3ds_overlay_insert_card">Insert Card</string>
+    <string name="fold3ds_tool_rf">RF Settings</string>
+    <string name="fold3ds_tool_shell">Shell &amp; Feel</string>
+    <string name="fold3ds_tool_upscale">Upscaling</string>
+    <string name="fold3ds_tool_lang">Chinese / OS</string>
+    <string name="fold3ds_tool_save">Save State</string>
+    <string name="fold3ds_tool_load">Load State</string>
+    <string name="fold3ds_tool_nus">Download OS</string>
+    <string name="fold3ds_tool_more">More Tools</string>
+
 </resources>

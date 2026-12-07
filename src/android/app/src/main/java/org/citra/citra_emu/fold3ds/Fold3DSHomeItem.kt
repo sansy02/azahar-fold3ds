@@ -31,6 +31,11 @@ sealed class Fold3DSHomeItem {
         override val stableId: String = "applet:${kind.name}"
     }
 
+    /** Authentic Nintendo 3DS HOME Menu empty dashed placeholder slot. */
+    data class EmptySlotTile(val slotIndex: Int) : Fold3DSHomeItem() {
+        override val stableId: String = "empty:$slotIndex"
+    }
+
     enum class AppletKind(
         @StringRes val titleRes: Int,
         @StringRes val subtitleRes: Int,

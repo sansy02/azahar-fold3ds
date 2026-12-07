@@ -88,6 +88,7 @@ class Fold3DSHomeFragment : Fragment() {
     private var bannerAnimator: ObjectAnimator? = null
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockFormatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dateFormatter = SimpleDateFormat("MM/dd EEE", Locale.getDefault())
     private val clockUpdater = object : Runnable {
         override fun run() {
             updateTopStatusBar()
@@ -122,7 +123,6 @@ class Fold3DSHomeFragment : Fragment() {
         setupShellOverlay()
         startBannerFloatAnimation()
         applySkinToScreens()
-        updateFilterTabsUi()
         updateTopStatusBar()
 
         // Observe game library updates & GPU driver metadata
@@ -303,10 +303,10 @@ class Fold3DSHomeFragment : Fragment() {
 
         // Scale icon tiles smoothly to fit the exact height of the bottom screen grid!
         val dp = g.density
-        val reservedBarsPx = ((30f + 34f + 12f) * dp).roundToInt()
+        val reservedBarsPx = ((32f + 30f + 8f) * dp).roundToInt()
         val availGridH = (botH - reservedBarsPx).coerceAtLeast(100)
         val computedTileSize = (availGridH / currentGridRows).coerceIn(
-            (46f * dp).roundToInt(),
+            (44f * dp).roundToInt(),
             (116f * dp).roundToInt()
         )
         adapter.tileSizePx = computedTileSize
@@ -356,20 +356,36 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun setupBottomScreenControls() {
-        binding.tabFilterAll.setOnClickListener { setFilter(Fold3DSPreferences.FILTER_ALL) }
-        binding.tabFilterGames.setOnClickListener { setFilter(Fold3DSPreferences.FILTER_GAMES) }
-        binding.tabFilterSystem.setOnClickListener { setFilter(Fold3DSPreferences.FILTER_SYSTEM) }
-
-        binding.buttonGridZoom.setOnClickListener { cycleGridZoom() }
-        binding.buttonRefreshGrid.setOnClickListener {
+        // Authentic 3DS top-left HOME Settings button + 5 glossy top-bar applets + (-/+) zoom
+        binding.btn3dsHomeSettings.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
-            gamesViewModel.reloadGames(false)
-            Toast.makeText(
-                requireContext(),
-                R.string.fold3ds_refreshing_library,
-                Toast.LENGTH_SHORT
-            ).show()
+            openFold3DSSettings()
         }
+        binding.btn3dsAppletFolders.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
+        }
+        binding.btn3dsAppletCia.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            launchApplet(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
+        }
+        binding.btn3dsAppletNus.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            launchApplet(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES)
+        }
+        binding.btn3dsAppletDriver.visibility =
+            if (GpuDriverHelper.supportsCustomDriverLoading()) View.VISIBLE else View.GONE
+        binding.btn3dsAppletDriver.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            launchApplet(Fold3DSHomeItem.AppletKind.GPU_DRIVER)
+        }
+        binding.btn3dsAppletRf.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            launchApplet(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS)
+        }
+
+        binding.btn3dsZoomOut.setOnClickListener { adjustGridZoom(deltaRows = 1) }
+        binding.btn3dsZoomIn.setOnClickListener { adjustGridZoom(deltaRows = -1) }
 
         binding.buttonTileOptions.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
@@ -386,7 +402,6 @@ class Fold3DSHomeFragment : Fragment() {
         currentFilter = filter
         Fold3DSPreferences.setHomeFilter(requireContext(), filter)
         binding.fold3dsHomeShell.haptics.playUiTick()
-        updateFilterTabsUi()
         rebuildHomeTiles()
     }
 
@@ -395,17 +410,29 @@ class Fold3DSHomeFragment : Fragment() {
         setFilter(next)
     }
 
+    private fun adjustGridZoom(deltaRows: Int) {
+        val next = (currentGridRows + deltaRows).coerceIn(2, 4)
+        if (next == currentGridRows) return
+        currentGridRows = next
+        Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
+        binding.fold3dsHomeShell.haptics.playUiTick()
+        gridLayoutManager.spanCount = currentGridRows
+        binding.fold3dsHomeShell.geometry?.let { syncScreenContainersToGeometry(it) }
+        rebuildHomeTiles()
+    }
+
     private fun cycleGridZoom() {
-        currentGridRows = when (currentGridRows) {
+        val next = when (currentGridRows) {
             2 -> 3
             3 -> 4
             else -> 2
         }
+        currentGridRows = next
         Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
         binding.fold3dsHomeShell.haptics.playUiTick()
         gridLayoutManager.spanCount = currentGridRows
-        binding.buttonGridZoom.text = "${currentGridRows}×"
         binding.fold3dsHomeShell.geometry?.let { syncScreenContainersToGeometry(it) }
+        rebuildHomeTiles()
     }
 
     private fun moveGridSelection(dRow: Int, dCol: Int) {
@@ -488,8 +515,18 @@ class Fold3DSHomeFragment : Fragment() {
             }
         }
 
-        adapter.submitItems(list, keepSelectionId = prevId)
-        binding.buttonGridZoom.text = "${currentGridRows}×"
+        // Pad trailing empty 3DS placeholder squares to fill complete columns (authentic 3DS look)
+        val minSlots = currentGridRows * 5
+        val padded = list.toMutableList()
+        val targetCount = maxOf(
+            minSlots,
+            ((padded.size + currentGridRows - 1) / currentGridRows) * currentGridRows
+        )
+        for (idx in padded.size until targetCount) {
+            padded.add(Fold3DSHomeItem.EmptySlotTile(idx))
+        }
+
+        adapter.submitItems(padded, keepSelectionId = prevId)
         updateTopBannerForSelectedItem()
     }
 
@@ -559,6 +596,14 @@ class Fold3DSHomeFragment : Fragment() {
                 binding.buttonTileLaunch.text = getString(R.string.fold3ds_action_open)
                 binding.buttonTileOptions.text = getString(R.string.fold3ds_action_quick_menu)
             }
+
+            is Fold3DSHomeItem.EmptySlotTile -> {
+                binding.textBannerTitle.text = getString(R.string.fold3ds_empty_slot_title)
+                binding.textBannerSubtitle.text = getString(R.string.fold3ds_empty_slot_desc)
+                binding.textBannerBadge.text = getString(R.string.fold3ds_badge_empty_slot)
+                binding.buttonTileLaunch.text = getString(R.string.fold3ds_applet_game_folders)
+                binding.buttonTileOptions.text = getString(R.string.fold3ds_action_quick_menu)
+            }
         }
     }
 
@@ -594,6 +639,8 @@ class Fold3DSHomeFragment : Fragment() {
             }
 
             is Fold3DSHomeItem.AppletTile -> launchApplet(item.kind)
+
+            is Fold3DSHomeItem.EmptySlotTile -> launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
         }
     }
 
@@ -674,7 +721,8 @@ class Fold3DSHomeFragment : Fragment() {
                     R.id.action_fold3dsHomeFragment_to_systemFilesFragment
                 )
             }
-            is Fold3DSHomeItem.AppletTile -> showConsoleQuickMenu()
+            is Fold3DSHomeItem.AppletTile,
+            is Fold3DSHomeItem.EmptySlotTile -> showConsoleQuickMenu()
         }
     }
 
@@ -833,56 +881,34 @@ class Fold3DSHomeFragment : Fragment() {
         val isDark = Fold3DSPreferences.getSkin(requireContext()) == Fold3DSSkin.METALLIC_BLACK
         if (isDark) {
             binding.topScreenContainer.setBackgroundResource(R.drawable.bg_fold3ds_top_dark)
-            binding.bottomScreenContainer.setBackgroundColor(Color.parseColor("#131A24"))
-            binding.textTopBrand.setTextColor(Color.parseColor("#E6F2FF"))
-            binding.textTopBattery.setTextColor(Color.parseColor("#B5CBE0"))
+            binding.bottomScreenContainer.setBackgroundResource(R.drawable.bg_3ds_bottom_dark)
+            binding.textTopBrand.setTextColor(Color.parseColor("#6CE0FF"))
+            binding.textTopDriverBadge.setTextColor(Color.parseColor("#A5C2DE"))
+            binding.textTopDate.setTextColor(Color.parseColor("#B5CBE0"))
+            binding.textTopBattery.setTextColor(Color.parseColor("#69F0AE"))
             binding.textTopClock.setTextColor(Color.parseColor("#E6F2FF"))
             binding.textBannerTitle.setTextColor(Color.parseColor("#F1F7FF"))
             binding.textBannerSubtitle.setTextColor(Color.parseColor("#A4BCD4"))
             binding.textTopHints.setTextColor(Color.parseColor("#8FAAC6"))
-            binding.buttonTileOptions.setTextColor(Color.parseColor("#CFE6FA"))
-            binding.buttonRefreshGrid.setColorFilter(Color.parseColor("#B5CBE0"))
         } else {
             binding.topScreenContainer.setBackgroundResource(R.drawable.bg_fold3ds_top_light)
-            binding.bottomScreenContainer.setBackgroundColor(Color.parseColor("#EEF4FA"))
-            binding.textTopBrand.setTextColor(Color.parseColor("#17324D"))
-            binding.textTopBattery.setTextColor(Color.parseColor("#2C4A66"))
+            binding.bottomScreenContainer.setBackgroundResource(R.drawable.bg_3ds_bottom_light)
+            binding.textTopBrand.setTextColor(Color.parseColor("#006A99"))
+            binding.textTopDriverBadge.setTextColor(Color.parseColor("#3A5875"))
+            binding.textTopDate.setTextColor(Color.parseColor("#2C4A66"))
+            binding.textTopBattery.setTextColor(Color.parseColor("#0B7A4B"))
             binding.textTopClock.setTextColor(Color.parseColor("#17324D"))
             binding.textBannerTitle.setTextColor(Color.parseColor("#10253B"))
             binding.textBannerSubtitle.setTextColor(Color.parseColor("#476480"))
             binding.textTopHints.setTextColor(Color.parseColor("#3B5570"))
-            binding.buttonTileOptions.setTextColor(Color.parseColor("#1F4060"))
-            binding.buttonRefreshGrid.setColorFilter(Color.parseColor("#34506B"))
-        }
-        updateFilterTabsUi()
-    }
-
-    private fun updateFilterTabsUi() {
-        if (_binding == null || !isAdded) return
-        val isDark = Fold3DSPreferences.getSkin(requireContext()) == Fold3DSSkin.METALLIC_BLACK
-        val activeColor = if (isDark) Color.parseColor("#6CE0FF") else Color.parseColor("#006A99")
-        val inactiveColor = if (isDark) Color.parseColor("#8BA3BC") else Color.parseColor("#4B6580")
-
-        val tabs = listOf(
-            Fold3DSPreferences.FILTER_ALL to binding.tabFilterAll,
-            Fold3DSPreferences.FILTER_GAMES to binding.tabFilterGames,
-            Fold3DSPreferences.FILTER_SYSTEM to binding.tabFilterSystem
-        )
-        for ((filterId, tabView) in tabs) {
-            val active = filterId == currentFilter
-            if (active) {
-                tabView.setBackgroundResource(R.drawable.bg_fold3ds_pill)
-                tabView.setTextColor(activeColor)
-            } else {
-                tabView.background = null
-                tabView.setTextColor(inactiveColor)
-            }
         }
     }
 
     private fun updateTopStatusBar() {
         if (_binding == null || !isAdded) return
-        binding.textTopClock.text = clockFormatter.format(Date())
+        val now = Date()
+        binding.textTopClock.text = clockFormatter.format(now)
+        binding.textTopDate.text = dateFormatter.format(now)
         val batteryPct = readBatteryPercent()
         binding.textTopBattery.text = if (batteryPct >= 0) "$batteryPct%" else ""
     }

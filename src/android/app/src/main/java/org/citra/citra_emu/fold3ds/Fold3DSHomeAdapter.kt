@@ -98,8 +98,10 @@ class Fold3DSHomeAdapter(
             }
 
             if (isSelected) {
-                binding.tileSelectionRing.setBackgroundResource(R.drawable.bg_fold3ds_tile_selected)
-                binding.tileCard.animate().scaleX(1.05f).scaleY(1.05f).setDuration(110).start()
+                binding.tileSelectionRing.setBackgroundResource(R.drawable.bg_3ds_cursor_brackets)
+                if (item !is Fold3DSHomeItem.EmptySlotTile) {
+                    binding.tileCard.animate().scaleX(1.05f).scaleY(1.05f).setDuration(110).start()
+                }
             } else {
                 binding.tileSelectionRing.background = null
                 binding.tileCard.animate().scaleX(1.0f).scaleY(1.0f).setDuration(110).start()
@@ -215,6 +217,14 @@ class Fold3DSHomeAdapter(
                         badge.visibility = View.VISIBLE
                         badge.text = item.kind.badgeText
                     }
+                }
+
+                is Fold3DSHomeItem.EmptySlotTile -> {
+                    iconView.setImageDrawable(null)
+                    iconView.setPadding(0, 0, 0, 0)
+                    cardContainer.setBackgroundResource(R.drawable.bg_3ds_empty_slot)
+                    cardContainer.elevation = 0f
+                    badgeView?.visibility = View.GONE
                 }
             }
         }
