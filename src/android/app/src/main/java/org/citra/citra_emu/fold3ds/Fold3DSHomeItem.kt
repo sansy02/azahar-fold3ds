@@ -20,13 +20,6 @@ sealed class Fold3DSHomeItem {
         override val stableId: String = "game:${game.path}:${game.titleId}"
     }
 
-    data class RealHomeMenuTile(
-        val homeMenuPath: String?,
-        val regionLabel: String?
-    ) : Fold3DSHomeItem() {
-        override val stableId: String = "real_home_menu"
-    }
-
     data class AppletTile(val kind: AppletKind) : Fold3DSHomeItem() {
         override val stableId: String = "applet:${kind.name}"
     }

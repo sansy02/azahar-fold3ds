@@ -40,7 +40,6 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
 
         binding.switchShellEnabled.isChecked = Fold3DSPreferences.isShellEnabled(ctx)
         binding.switchFrontendEnabled.isChecked = Fold3DSPreferences.isFrontendEnabled(ctx)
-        binding.switchAutoBootHome.isChecked = Fold3DSPreferences.isAutoBootRealHomeMenu(ctx)
 
         binding.chipGroupHomeRes.check(
             when (Fold3DSPreferences.getHomeMenuResolutionScale(ctx)) {
@@ -119,11 +118,6 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             onSettingsChanged?.invoke()
         }
 
-        binding.switchAutoBootHome.setOnCheckedChangeListener { _, isChecked ->
-            Fold3DSPreferences.setAutoBootRealHomeMenu(ctx, isChecked)
-            onSettingsChanged?.invoke()
-        }
-
         binding.chipGroupHomeRes.setOnCheckedStateChangeListener { _, checkedIds ->
             val scale = when (checkedIds.firstOrNull()) {
                 R.id.chip_home_res_1x -> 1
@@ -134,6 +128,7 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
                 else -> 4
             }
             Fold3DSPreferences.setHomeMenuResolutionScale(ctx, scale)
+            Fold3DSHomeMenuHelper.updateRunningHomeMenuResolution(ctx, 0L, scale)
             for (menu in Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(ctx)) {
                 Fold3DSHomeMenuHelper.writeHomeMenuResolutionOverride(menu.titleId, scale)
             }

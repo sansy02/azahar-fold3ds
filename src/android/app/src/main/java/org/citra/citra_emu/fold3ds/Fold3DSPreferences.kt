@@ -17,7 +17,7 @@ import androidx.preference.PreferenceManager
 object Fold3DSPreferences {
     private const val KEY_SHELL_ENABLED = "fold3ds_shell_enabled"
     private const val KEY_FRONTEND_ENABLED = "fold3ds_frontend_enabled"
-    private const val KEY_AUTO_BOOT_REAL_HOME = "fold3ds_auto_boot_real_home_v2"
+    private const val KEY_DEFAULT_4X_APPLIED = "fold3ds_default_4x_applied"
     private const val KEY_HOME_MENU_RES_SCALE = "fold3ds_home_menu_res_scale"
     private const val KEY_PREFER_CHINESE_HOME = "fold3ds_prefer_chinese_home"
     private const val KEY_SKIN_ID = "fold3ds_skin_id"
@@ -41,10 +41,6 @@ object Fold3DSPreferences {
     const val FILTER_GAMES = 1
     const val FILTER_SYSTEM = 2
 
-    /** Process-scoped guard so Auto-Boot Real 3DS HOME Menu only triggers once per app launch. */
-    @Volatile
-    var autoBootConsumedThisSession: Boolean = false
-
     private fun prefs(context: Context): SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
 
@@ -62,14 +58,14 @@ object Fold3DSPreferences {
         prefs(context).edit { putBoolean(KEY_FRONTEND_ENABLED, enabled) }
     }
 
-    fun isAutoBootRealHomeMenu(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_AUTO_BOOT_REAL_HOME, true)
+    fun isDefault4xApplied(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DEFAULT_4X_APPLIED, false)
 
-    fun setAutoBootRealHomeMenu(context: Context, enabled: Boolean) {
-        prefs(context).edit { putBoolean(KEY_AUTO_BOOT_REAL_HOME, enabled) }
+    fun setDefault4xApplied(context: Context, applied: Boolean) {
+        prefs(context).edit { putBoolean(KEY_DEFAULT_4X_APPLIED, applied) }
     }
 
-    /** Default 4x internal resolution (1600x960) for crisp 3DS HOME Menu on Z Fold7. */
+    /** Default 4x internal resolution (1600x960) on Z Fold7. */
     fun getHomeMenuResolutionScale(context: Context): Int =
         prefs(context).getInt(KEY_HOME_MENU_RES_SCALE, 4).coerceIn(1, 6)
 
@@ -148,10 +144,10 @@ object Fold3DSPreferences {
     }
 
     fun getGridRows(context: Context): Int =
-        prefs(context).getInt(KEY_GRID_ROWS, 3).coerceIn(2, 4)
+        prefs(context).getInt(KEY_GRID_ROWS, 3).coerceIn(1, 4)
 
     fun setGridRows(context: Context, rows: Int) {
-        prefs(context).edit { putInt(KEY_GRID_ROWS, rows.coerceIn(2, 4)) }
+        prefs(context).edit { putInt(KEY_GRID_ROWS, rows.coerceIn(1, 4)) }
     }
 
     fun getOrientationMode(context: Context): Int =

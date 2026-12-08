@@ -44,8 +44,6 @@ class Fold3DSShellView @JvmOverloads constructor(
         fun onButtonChanged(buttonType: Int, pressed: Boolean)
         fun onAnalogStickChanged(stickType: Int, xAxis: Float, yAxis: Float)
         fun onHomeButtonPressed()
-        fun onDockMenuPressed() {}
-        fun onDockGamesPressed() {}
         fun onTouchScreenDown(x: Float, y: Float) {}
         fun onTouchScreenMove(x: Float, y: Float) {}
         fun onTouchScreenUp() {}
@@ -170,9 +168,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             NativeLibrary.ButtonType.DPAD_UP,
             NativeLibrary.ButtonType.DPAD_DOWN,
             NativeLibrary.ButtonType.DPAD_LEFT,
-            NativeLibrary.ButtonType.DPAD_RIGHT,
-            BUTTON_DOCK_MENU,
-            BUTTON_DOCK_GAMES
+            NativeLibrary.ButtonType.DPAD_RIGHT
         )
         for (id in allIds) {
             buttonTargets[id] = false
@@ -433,22 +429,8 @@ class Fold3DSShellView @JvmOverloads constructor(
             dp
         )
 
-        // 11. Centered bottom-chin HOME capsule + integrated MENU & GAMES dock pills
-        drawDockPillButton(
-            canvas,
-            g.dockMenuRect,
-            context.getString(org.citra.citra_emu.R.string.fold3ds_shell_btn_menu),
-            BUTTON_DOCK_MENU,
-            dp
-        )
+        // 11. Centered bottom-chin HOME capsule button (authentic single New 3DS HOME pill)
         drawHomeButton(canvas, g.homeRect, dp)
-        drawDockPillButton(
-            canvas,
-            g.dockGamesRect,
-            context.getString(org.citra.citra_emu.R.string.fold3ds_shell_btn_games),
-            BUTTON_DOCK_GAMES,
-            dp
-        )
     }
 
     private fun drawScreenBezel(
@@ -1060,72 +1042,6 @@ class Fold3DSShellView @JvmOverloads constructor(
         canvas.drawText("HOME", tempRect.centerX() + iconSize * 0.65f, textY, microLabelPaint)
     }
 
-    private fun drawDockPillButton(
-        canvas: Canvas,
-        rect: RectF,
-        label: String,
-        buttonId: Int,
-        dp: Float
-    ) {
-        val press = buttonAnim[buttonId] ?: 0f
-        val sinkY = press * 1.8f * dp
-        val corner = rect.height() * 0.46f
-
-        if (press > 0.02f) {
-            tempRect.set(
-                rect.left - 3f * dp,
-                rect.top - 3f * dp,
-                rect.right + 3f * dp,
-                rect.bottom + 3f * dp
-            )
-            fillPaint.shader = null
-            fillPaint.color = Color.argb(
-                (press * 85f).toInt(),
-                Color.red(skin.homeAccentColor),
-                Color.green(skin.homeAccentColor),
-                Color.blue(skin.homeAccentColor)
-            )
-            canvas.drawRoundRect(tempRect, corner + 3f * dp, corner + 3f * dp, fillPaint)
-        }
-
-        tempRect.set(
-            rect.left - 1.2f * dp,
-            rect.top - 1.2f * dp,
-            rect.right + 1.2f * dp,
-            rect.bottom + 1.2f * dp
-        )
-        fillPaint.shader = null
-        fillPaint.color = skin.wellDarkColor
-        canvas.drawRoundRect(tempRect, corner + 1.2f * dp, corner + 1.2f * dp, fillPaint)
-
-        tempRect.set(rect.left, rect.top + sinkY, rect.right, rect.bottom + sinkY)
-        fillPaint.shader = LinearGradient(
-            tempRect.left,
-            tempRect.top,
-            tempRect.left,
-            tempRect.bottom,
-            blendColors(skin.smallPillTopColor, skin.smallPillBottomColor, press * 0.5f),
-            darken(skin.smallPillBottomColor, 0.08f * press),
-            Shader.TileMode.CLAMP
-        )
-        canvas.drawRoundRect(tempRect, corner, corner, fillPaint)
-
-        strokePaint.strokeWidth = (1.0f + 0.5f * press) * dp
-        strokePaint.color = blendColors(skin.wellDarkColor, skin.homeAccentColor, press)
-        canvas.drawRoundRect(tempRect, corner, corner, strokePaint)
-
-        // Subtle status accent dot + label
-        val dotR = (tempRect.height() * 0.13f).coerceIn(2.0f * dp, 3.2f * dp)
-        fillPaint.shader = null
-        fillPaint.color = skin.homeAccentColor
-        canvas.drawCircle(tempRect.left + tempRect.height() * 0.48f, tempRect.centerY(), dotR, fillPaint)
-
-        microLabelPaint.color = blendColors(skin.labelMutedColor, skin.homeAccentColor, press)
-        microLabelPaint.textSize = (tempRect.height() * 0.42f).coerceIn(9.5f * dp, 12.5f * dp)
-        val textY = tempRect.centerY() - (microLabelPaint.descent() + microLabelPaint.ascent()) * 0.5f
-        canvas.drawText(label, tempRect.centerX() + dotR * 1.4f, textY, microLabelPaint)
-    }
-
     // ==================== MULTI-TOUCH INPUT HANDLING ====================
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1274,16 +1190,6 @@ class Fold3DSShellView @JvmOverloads constructor(
             setButtonState(NativeLibrary.ButtonType.BUTTON_HOME, pressed = true, withHaptic = true)
             return true
         }
-        if (containsWithSlop(g.dockMenuRect, x, y, padSlop)) {
-            activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, BUTTON_DOCK_MENU)
-            setButtonState(BUTTON_DOCK_MENU, pressed = true, withHaptic = true)
-            return true
-        }
-        if (containsWithSlop(g.dockGamesRect, x, y, padSlop)) {
-            activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, BUTTON_DOCK_GAMES)
-            setButtonState(BUTTON_DOCK_GAMES, pressed = true, withHaptic = true)
-            return true
-        }
 
         // Touch fell on inert shell plastic; consume in gameplay, pass through only inside screens
         return true
@@ -1358,10 +1264,8 @@ class Fold3DSShellView @JvmOverloads constructor(
                 val btn = binding.buttonId
                 if (btn != -1 && !isOtherPointerHoldingButton(pointerId, btn)) {
                     setButtonState(btn, pressed = false, withHaptic = true)
-                    when (btn) {
-                        NativeLibrary.ButtonType.BUTTON_HOME -> inputListener?.onHomeButtonPressed()
-                        BUTTON_DOCK_MENU -> inputListener?.onDockMenuPressed()
-                        BUTTON_DOCK_GAMES -> inputListener?.onDockGamesPressed()
+                    if (btn == NativeLibrary.ButtonType.BUTTON_HOME) {
+                        inputListener?.onHomeButtonPressed()
                     }
                 }
             }
@@ -1483,9 +1387,7 @@ class Fold3DSShellView @JvmOverloads constructor(
                 NativeLibrary.ButtonType.BUTTON_ZR -> {
                     if (pressed) haptics.playTriggerDown() else haptics.playTriggerUp()
                 }
-                NativeLibrary.ButtonType.BUTTON_HOME,
-                BUTTON_DOCK_MENU,
-                BUTTON_DOCK_GAMES -> {
+                NativeLibrary.ButtonType.BUTTON_HOME -> {
                     if (pressed) haptics.playHomeButton() else haptics.playButtonUp()
                 }
                 else -> {
@@ -1494,10 +1396,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             }
         }
 
-        if (buttonId != NativeLibrary.ButtonType.BUTTON_HOME &&
-            buttonId != BUTTON_DOCK_MENU &&
-            buttonId != BUTTON_DOCK_GAMES
-        ) {
+        if (buttonId != NativeLibrary.ButtonType.BUTTON_HOME) {
             inputListener?.onButtonChanged(buttonId, pressed)
         }
         startAnimationLoop()
@@ -1632,7 +1531,5 @@ class Fold3DSShellView @JvmOverloads constructor(
         private const val MASK_DOWN = 2
         private const val MASK_LEFT = 4
         private const val MASK_RIGHT = 8
-        private const val BUTTON_DOCK_MENU = -101
-        private const val BUTTON_DOCK_GAMES = -102
     }
 }

@@ -61,11 +61,11 @@ import org.citra.citra_emu.viewmodel.HomeViewModel
 import org.citra.citra_emu.viewmodel.SystemFilesViewModel
 
 /**
- * Integrated dual-screen Nintendo 3DS OS frontend for Samsung Galaxy Z Fold7 & foldables.
+ * The ONE unified, crash-proof Nintendo 3DS OS frontend for Samsung Galaxy Z Fold7 & foldables.
  *
- * Renders a glossy 3DS Top Screen (status bar + animated 3D banner showcase) and Bottom Screen
- * (zoomable horizontal 3DS icon grid of games, real 3DS system apps, real 3DS HOME Menu, and
- * Azahar RF tools/settings) inside the exact same [Fold3DSShellView] used during gameplay.
+ * Designed to look and feel like a native Chinese Nintendo 3DS HOME Menu with all Azahar RF,
+ * NUS official system files, GPU driver, CIA installer, and hardware shell features cleanly
+ * integrated inside a single dual-screen system — zero auto-boot crash loops, zero redundant menus.
  */
 class Fold3DSHomeFragment : Fragment() {
     private var _binding: FragmentFold3dsHomeBinding? = null
@@ -80,10 +80,10 @@ class Fold3DSHomeFragment : Fragment() {
     private lateinit var gridLayoutManager: GridLayoutManager
 
     private var currentGames: List<Game> = emptyList()
-    private var currentFilter: Int = Fold3DSPreferences.FILTER_ALL
     private var currentGridRows: Int = 3
     private var lastLaunchElapsedMs: Long = 0L
     private var lastStickMoveMs: Long = 0L
+    private var cachedDriverName: String = ""
 
     private var bannerAnimator: ObjectAnimator? = null
     private val clockHandler = Handler(Looper.getMainLooper())
@@ -109,13 +109,11 @@ class Fold3DSHomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val ctx = requireContext()
 
-        // If user explicitly turned off the 3DS OS frontend, redirect cleanly to Classic List
         if (!Fold3DSPreferences.isFrontendEnabled(ctx)) {
             findNavController().navigate(R.id.action_fold3dsHomeFragment_to_gamesFragment)
             return
         }
 
-        currentFilter = Fold3DSPreferences.getHomeFilter(ctx)
         currentGridRows = Fold3DSPreferences.getGridRows(ctx)
 
         setupRecyclerGrid()
@@ -125,24 +123,19 @@ class Fold3DSHomeFragment : Fragment() {
         applySkinToScreens()
         updateTopStatusBar()
 
-        // Observe game library updates & GPU driver metadata
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     gamesViewModel.games.collect { games ->
                         currentGames = games
                         rebuildHomeTiles()
+                        updateTopStatusBar()
                     }
                 }
                 launch {
                     driverViewModel.selectedDriverMetadata.collect { driverName ->
-                        if (_binding != null) {
-                            binding.textTopDriverBadge.text = if (driverName.isBlank()) {
-                                getString(R.string.fold3ds_driver_default_badge)
-                            } else {
-                                driverName
-                            }
-                        }
+                        cachedDriverName = driverName
+                        updateDriverAndResolutionBadge()
                     }
                 }
                 launch {
@@ -163,12 +156,11 @@ class Fold3DSHomeFragment : Fragment() {
                         if (refreshed && isAdded) {
                             systemFilesViewModel.setShouldRefresh(false)
                             rebuildHomeTiles()
-                            val best =
-                                Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
-                            if (best != null) {
-                                Fold3DSPreferences.autoBootConsumedThisSession = true
-                                launchRealHomeMenu(best)
-                            }
+                            Toast.makeText(
+                                requireContext(),
+                                R.string.fold3ds_sys_download_ready_toast,
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 }
@@ -191,14 +183,16 @@ class Fold3DSHomeFragment : Fragment() {
         if (!Fold3DSPreferences.isFrontendEnabled(ctx)) {
             return
         }
+        // Safe one-time setup: 4x default internal resolution + Simplified Chinese system defaults
+        Fold3DSHomeMenuHelper.ensureFirstLaunch4xAndChineseDefaults(ctx)
+
         (activity as? MainActivity)?.setFold3DSImmersiveMode(true)
         binding.fold3dsHomeShell.reloadPreferences()
         applySkinToScreens()
+        updateDriverAndResolutionBadge()
         rebuildHomeTiles()
         clockHandler.removeCallbacks(clockUpdater)
         clockHandler.post(clockUpdater)
-
-        maybeAutoBootRealHomeMenu()
     }
 
     override fun onPause() {
@@ -241,8 +235,9 @@ class Fold3DSHomeFragment : Fragment() {
                     NativeLibrary.ButtonType.BUTTON_A -> activateSelectedItem()
                     NativeLibrary.ButtonType.BUTTON_Y -> openOptionsForSelectedItem()
                     NativeLibrary.ButtonType.BUTTON_X -> cycleGridZoom()
-                    NativeLibrary.ButtonType.TRIGGER_L -> stepFilter(-1)
-                    NativeLibrary.ButtonType.TRIGGER_R -> stepFilter(1)
+                    NativeLibrary.ButtonType.TRIGGER_L -> moveGridSelection(dRow = 0, dCol = -3)
+                    NativeLibrary.ButtonType.TRIGGER_R -> moveGridSelection(dRow = 0, dCol = 3)
+                    NativeLibrary.ButtonType.BUTTON_SELECT -> openFold3DSSettings()
                     NativeLibrary.ButtonType.BUTTON_START -> {
                         SettingsActivity.launch(
                             requireContext(),
@@ -270,14 +265,6 @@ class Fold3DSHomeFragment : Fragment() {
             override fun onHomeButtonPressed() {
                 showConsoleQuickMenu()
             }
-
-            override fun onDockMenuPressed() {
-                showConsoleQuickMenu()
-            }
-
-            override fun onDockGamesPressed() {
-                setFilter(Fold3DSPreferences.FILTER_GAMES)
-            }
         }
     }
 
@@ -301,17 +288,17 @@ class Fold3DSHomeFragment : Fragment() {
         }
         binding.bottomScreenContainer.layoutParams = botParams
 
-        // Scale icon tiles smoothly to fit the exact height of the bottom screen grid!
+        // Scale icon tiles smoothly to fit 1~4 rows cleanly inside the bottom screen
         val dp = g.density
-        val reservedBarsPx = ((32f + 30f + 8f) * dp).roundToInt()
-        val availGridH = (botH - reservedBarsPx).coerceAtLeast(100)
+        val reservedBarsPx = ((31f + 22f + 30f + 8f) * dp).roundToInt()
+        val availGridH = (botH - reservedBarsPx).coerceAtLeast(96)
+        val maxTilePx = if (currentGridRows == 1) (156f * dp).roundToInt() else (116f * dp).roundToInt()
         val computedTileSize = (availGridH / currentGridRows).coerceIn(
-            (44f * dp).roundToInt(),
-            (116f * dp).roundToInt()
+            (42f * dp).roundToInt(),
+            maxTilePx
         )
         adapter.tileSizePx = computedTileSize
 
-        // Scale top banner showcase slightly for smaller cover screens vs unfolded Z Fold7
         val bannerIconPx = (g.topScreenRect.height() * 0.30f)
             .roundToInt()
             .coerceIn((50f * dp).roundToInt(), (92f * dp).roundToInt())
@@ -356,7 +343,6 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun setupBottomScreenControls() {
-        // Authentic 3DS top-left HOME Settings button + 5 glossy top-bar applets + (-/+) zoom
         binding.btn3dsHomeSettings.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             openFold3DSSettings()
@@ -371,7 +357,7 @@ class Fold3DSHomeFragment : Fragment() {
         }
         binding.btn3dsAppletNus.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
-            launchApplet(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES)
+            openSystemFilesApplet()
         }
         binding.btn3dsAppletDriver.visibility =
             if (GpuDriverHelper.supportsCustomDriverLoading()) View.VISIBLE else View.GONE
@@ -397,21 +383,8 @@ class Fold3DSHomeFragment : Fragment() {
         }
     }
 
-    private fun setFilter(filter: Int) {
-        if (currentFilter == filter) return
-        currentFilter = filter
-        Fold3DSPreferences.setHomeFilter(requireContext(), filter)
-        binding.fold3dsHomeShell.haptics.playUiTick()
-        rebuildHomeTiles()
-    }
-
-    private fun stepFilter(delta: Int) {
-        val next = (currentFilter + delta + 3) % 3
-        setFilter(next)
-    }
-
     private fun adjustGridZoom(deltaRows: Int) {
-        val next = (currentGridRows + deltaRows).coerceIn(2, 4)
+        val next = (currentGridRows + deltaRows).coerceIn(1, 4)
         if (next == currentGridRows) return
         currentGridRows = next
         Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
@@ -423,9 +396,10 @@ class Fold3DSHomeFragment : Fragment() {
 
     private fun cycleGridZoom() {
         val next = when (currentGridRows) {
+            1 -> 2
             2 -> 3
             3 -> 4
-            else -> 2
+            else -> 1
         }
         currentGridRows = next
         Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
@@ -464,59 +438,28 @@ class Fold3DSHomeFragment : Fragment() {
         if (_binding == null || !isAdded) return
         val prevId = adapter.getSelectedItem()?.stableId
 
-        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
-        val realHomePath = bestHome?.path
-        val realHomeRegion = bestHome?.displayLabel
         val regularGames = currentGames.filter { !it.isSystemTitle }
-        val systemTitles = currentGames.filter { it.isSystemTitle }
+        // Exclude raw HOME Menu system titles from the grid so there is only ONE unified 3DS OS
+        val systemApps = currentGames.filter {
+            it.isSystemTitle && !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId)
+        }
 
-        val systemApplets = mutableListOf<Fold3DSHomeItem>().apply {
-            add(Fold3DSHomeItem.RealHomeMenuTile(realHomePath, realHomeRegion))
+        // Clean, non-redundant native 3DS console software icons
+        val list = buildList {
+            // 1. User's 3DS games first (like cartridge + installed titles on a real 3DS!)
+            regularGames.forEach { add(Fold3DSHomeItem.GameTile(it)) }
+            // 2. Installed official 3DS system software (Mii Maker, Camera, Sound, etc.)
+            systemApps.forEach { add(Fold3DSHomeItem.GameTile(it)) }
+            // 3. Core built-in 3DS OS software icons (4 clean native icons; all tools also on top bar)
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS))
-            add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES))
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS))
-            if (GpuDriverHelper.supportsCustomDriverLoading()) {
-                add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GPU_DRIVER))
-            }
+            add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES))
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS))
-            add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.INSTALL_CIA))
-            add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SYSTEM_FILES_MANAGE))
-            add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.CLASSIC_LIST))
         }
 
-        val list = when (currentFilter) {
-            Fold3DSPreferences.FILTER_GAMES -> {
-                if (regularGames.isNotEmpty()) {
-                    regularGames.map { Fold3DSHomeItem.GameTile(it) }
-                } else {
-                    listOf(
-                        Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS),
-                        Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
-                    )
-                }
-            }
-
-            Fold3DSPreferences.FILTER_SYSTEM -> {
-                buildList {
-                    addAll(systemApplets)
-                    systemTitles.forEach { add(Fold3DSHomeItem.GameTile(it)) }
-                }
-            }
-
-            else -> {
-                buildList {
-                    // Put Real Chinese 3DS HOME Menu right at slot #0 so launching / downloading is 1 tap!
-                    add(Fold3DSHomeItem.RealHomeMenuTile(realHomePath, realHomeRegion))
-                    regularGames.forEach { add(Fold3DSHomeItem.GameTile(it)) }
-                    systemTitles.forEach { add(Fold3DSHomeItem.GameTile(it)) }
-                    // Follow with integrated Azahar RF & Fold3DS system applets
-                    addAll(systemApplets.drop(1))
-                }
-            }
-        }
-
-        // Pad trailing empty 3DS placeholder squares to fill complete columns (authentic 3DS look)
-        val minSlots = currentGridRows * 5
+        // Pad trailing authentic Nintendo 3DS empty dashed slots to complete full columns
+        val minCols = if (currentGridRows == 1) 4 else 5
+        val minSlots = currentGridRows * minCols
         val padded = list.toMutableList()
         val targetCount = maxOf(
             minSlots,
@@ -543,54 +486,41 @@ class Fold3DSHomeFragment : Fragment() {
             badgeView = null
         )
 
+        val defaultScale = Fold3DSPreferences.getHomeMenuResolutionScale(ctx)
+
         when (item) {
             is Fold3DSHomeItem.GameTile -> {
                 val game = item.game
-                binding.textBannerTitle.text = if (game.fileType == "unknown") {
+                val displayTitle = if (game.fileType == "unknown") {
                     getString(R.string.invalid_rom)
                 } else {
                     game.title
                 }
+                binding.textBannerTitle.text = displayTitle
+                binding.textFloatingTitlePill.text = displayTitle
+
                 val parts = mutableListOf<String>()
                 if (game.company.isNotEmpty()) parts.add(game.company)
                 if (game.regions.isNotEmpty()) parts.add(game.regions)
                 if (game.fileType.isNotEmpty()) parts.add(game.fileType.uppercase())
                 binding.textBannerSubtitle.text =
                     parts.joinToString(" · ").ifEmpty { getString(R.string.fold3ds_game_ready) }
+
+                val perGameScale = Fold3DSHomeMenuHelper.getPerGameResolutionScale(game.titleId)
+                val activeScale = if (perGameScale > 0) perGameScale else defaultScale
                 binding.textBannerBadge.text = if (game.isSystemTitle) {
-                    getString(R.string.fold3ds_badge_system_title)
+                    "${getString(R.string.fold3ds_badge_system_title)} · ${activeScale}×"
                 } else {
-                    getString(R.string.fold3ds_badge_press_a_play)
+                    "${getString(R.string.fold3ds_badge_press_a_play)} · ${activeScale}×"
                 }
                 binding.buttonTileLaunch.text = getString(R.string.fold3ds_action_launch)
                 binding.buttonTileOptions.text = getString(R.string.fold3ds_action_options)
             }
 
-            is Fold3DSHomeItem.RealHomeMenuTile -> {
-                binding.textBannerTitle.text = getString(R.string.fold3ds_real_home_title)
-                binding.textBannerSubtitle.text = if (item.homeMenuPath != null) {
-                    getString(
-                        R.string.fold3ds_real_home_ready_desc,
-                        item.regionLabel ?: "3DS"
-                    )
-                } else {
-                    getString(R.string.fold3ds_real_home_missing_desc)
-                }
-                binding.textBannerBadge.text = if (item.homeMenuPath != null) {
-                    getString(R.string.fold3ds_badge_real_home_ready)
-                } else {
-                    getString(R.string.fold3ds_badge_download_needed)
-                }
-                binding.buttonTileLaunch.text = if (item.homeMenuPath != null) {
-                    getString(R.string.fold3ds_action_boot_home)
-                } else {
-                    getString(R.string.fold3ds_action_download)
-                }
-                binding.buttonTileOptions.text = getString(R.string.fold3ds_action_manage)
-            }
-
             is Fold3DSHomeItem.AppletTile -> {
-                binding.textBannerTitle.text = getString(item.kind.titleRes)
+                val title = getString(item.kind.titleRes)
+                binding.textBannerTitle.text = title
+                binding.textFloatingTitlePill.text = title
                 binding.textBannerSubtitle.text = getString(item.kind.subtitleRes)
                 binding.textBannerBadge.text = getString(R.string.fold3ds_badge_system_tool)
                 binding.buttonTileLaunch.text = getString(R.string.fold3ds_action_open)
@@ -598,7 +528,9 @@ class Fold3DSHomeFragment : Fragment() {
             }
 
             is Fold3DSHomeItem.EmptySlotTile -> {
-                binding.textBannerTitle.text = getString(R.string.fold3ds_empty_slot_title)
+                val title = getString(R.string.fold3ds_empty_slot_title)
+                binding.textBannerTitle.text = title
+                binding.textFloatingTitlePill.text = title
                 binding.textBannerSubtitle.text = getString(R.string.fold3ds_empty_slot_desc)
                 binding.textBannerBadge.text = getString(R.string.fold3ds_badge_empty_slot)
                 binding.buttonTileLaunch.text = getString(R.string.fold3ds_applet_game_folders)
@@ -621,25 +553,13 @@ class Fold3DSHomeFragment : Fragment() {
 
         when (item) {
             is Fold3DSHomeItem.GameTile -> launchGame(item.game)
-
-            is Fold3DSHomeItem.RealHomeMenuTile -> {
-                val best = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
-                if (best != null) {
-                    launchRealHomeMenu(best)
-                } else if (NativeLibrary.areKeysAvailable()) {
-                    // One-tap official Simplified Chinese (CHN) 3DS system download!
-                    DownloadSystemFilesDialogFragment
-                        .newInstance(Fold3DSHomeMenuHelper.getChineseSystemTitleIds())
-                        .show(childFragmentManager, DownloadSystemFilesDialogFragment.TAG)
+            is Fold3DSHomeItem.AppletTile -> {
+                if (item.kind == Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES) {
+                    openSystemFilesApplet()
                 } else {
-                    findNavController().navigate(
-                        R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
-                    )
+                    launchApplet(item.kind)
                 }
             }
-
-            is Fold3DSHomeItem.AppletTile -> launchApplet(item.kind)
-
             is Fold3DSHomeItem.EmptySlotTile -> launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
         }
     }
@@ -658,6 +578,38 @@ class Fold3DSHomeFragment : Fragment() {
         val homeMenuGame = Fold3DSHomeMenuHelper.createHomeMenuGame(requireContext(), menu)
         val action = HomeNavigationDirections.actionGlobalEmulationActivity(homeMenuGame)
         findNavController().navigate(action)
+    }
+
+    private fun openSystemFilesApplet() {
+        val installed = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+        if (installed == null) {
+            findNavController().navigate(
+                R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
+            )
+            return
+        }
+        val options = mutableListOf<Pair<String, () -> Unit>>(
+            getString(R.string.fold3ds_applet_download_sys) to {
+                findNavController().navigate(
+                    R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
+                )
+            },
+            getString(R.string.fold3ds_applet_system_manage) to {
+                findNavController().navigate(
+                    R.id.action_fold3dsHomeFragment_to_systemFilesFragment
+                )
+            },
+            getString(R.string.fold3ds_real_home_title_with_region, installed.displayLabel) to {
+                launchRealHomeMenu(installed)
+            }
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.fold3ds_applet_download_sys)
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                options[which].second.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun launchApplet(kind: Fold3DSHomeItem.AppletKind) {
@@ -716,17 +668,13 @@ class Fold3DSHomeFragment : Fragment() {
     private fun openOptionsForItem(item: Fold3DSHomeItem) {
         when (item) {
             is Fold3DSHomeItem.GameTile -> showGameOptionsDialog(item.game)
-            is Fold3DSHomeItem.RealHomeMenuTile -> {
-                findNavController().navigate(
-                    R.id.action_fold3dsHomeFragment_to_systemFilesFragment
-                )
-            }
             is Fold3DSHomeItem.AppletTile,
             is Fold3DSHomeItem.EmptySlotTile -> showConsoleQuickMenu()
         }
     }
 
     private fun showGameOptionsDialog(game: Game) {
+        val ctx = requireContext()
         val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
         val isInserted = prefs.getString("insertedCartridge", "") == game.path
         val options = mutableListOf<Pair<String, () -> Unit>>()
@@ -734,11 +682,20 @@ class Fold3DSHomeFragment : Fragment() {
         options.add(getString(R.string.fold3ds_action_launch) to { launchGame(game) })
 
         if (game.titleId != 0L) {
+            val currentPerGame = Fold3DSHomeMenuHelper.getPerGameResolutionScale(game.titleId)
+            val globalScale = Fold3DSPreferences.getHomeMenuResolutionScale(ctx)
+            val resLabel = if (currentPerGame > 0) {
+                getString(R.string.fold3ds_game_res_option_custom, currentPerGame)
+            } else {
+                getString(R.string.fold3ds_game_res_option_global, globalScale)
+            }
+            options.add(resLabel to { showPerGameResolutionPicker(game) })
+
             options.add(
                 getString(R.string.application_settings) to {
                     val gameId = String.format("%016X", game.titleId)
                     SettingsActivity.launch(
-                        requireContext(),
+                        ctx,
                         SettingsFile.FILE_NAME_CONFIG,
                         gameId,
                         game.title
@@ -773,7 +730,7 @@ class Fold3DSHomeFragment : Fragment() {
                     prefs.edit {
                         putString("insertedCartridge", if (isInserted) "" else game.path)
                     }
-                    Toast.makeText(requireContext(), label, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, label, Toast.LENGTH_SHORT).show()
                 }
             )
         }
@@ -782,7 +739,7 @@ class Fold3DSHomeFragment : Fragment() {
             getString(R.string.fold3ds_settings_title) to { openFold3DSSettings() }
         )
 
-        MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder(ctx)
             .setTitle(game.title)
             .setItems(options.map { it.first }.toTypedArray()) { _, which ->
                 options[which].second.invoke()
@@ -791,46 +748,76 @@ class Fold3DSHomeFragment : Fragment() {
             .show()
     }
 
+    private fun showPerGameResolutionPicker(game: Game) {
+        val ctx = requireContext()
+        val globalScale = Fold3DSPreferences.getHomeMenuResolutionScale(ctx)
+        val current = Fold3DSHomeMenuHelper.getPerGameResolutionScale(game.titleId)
+        val labels = arrayOf(
+            getString(R.string.fold3ds_game_res_follow_global, globalScale),
+            "1× (400×240)",
+            "2× (800×480)",
+            "3× (1200×720)",
+            "4× (1600×960)",
+            "5× (2000×1200)",
+            "6× (2400×1440)"
+        )
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(game.title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                Fold3DSHomeMenuHelper.setPerGameResolutionScale(game.titleId, which)
+                updateTopBannerForSelectedItem()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun showConsoleQuickMenu() {
-        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(requireContext())
+        val ctx = requireContext()
         val options = mutableListOf<Pair<String, () -> Unit>>(
             getString(R.string.fold3ds_settings_title) to { openFold3DSSettings() },
             getString(R.string.fold3ds_applet_azahar_settings) to {
-                SettingsActivity.launch(requireContext(), SettingsFile.FILE_NAME_CONFIG, "", "")
+                SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
             },
-            getString(R.string.fold3ds_applet_download_sys) to {
-                findNavController().navigate(
-                    R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
-                )
-            }
-        )
-        if (bestHome != null) {
-            options.add(
-                getString(R.string.fold3ds_real_home_title_with_region, bestHome.displayLabel) to {
-                    launchRealHomeMenu(bestHome)
-                }
-            )
-        }
-        options.add(
             getString(R.string.fold3ds_applet_game_folders) to {
                 GameFoldersDialogFragment().show(
                     childFragmentManager,
                     GameFoldersDialogFragment.TAG
                 )
-            }
-        )
-        options.add(
+            },
             getString(R.string.fold3ds_applet_install_cia) to {
                 (activity as? MainActivity)?.ciaFileInstaller?.launch(true)
-            }
+            },
+            getString(R.string.fold3ds_applet_download_sys) to { openSystemFilesApplet() }
         )
+        if (GpuDriverHelper.supportsCustomDriverLoading()) {
+            options.add(
+                getString(R.string.fold3ds_applet_gpu_driver) to {
+                    findNavController().navigate(
+                        R.id.action_fold3dsHomeFragment_to_driverManagerFragment
+                    )
+                }
+            )
+        }
+        if (DirectoryInitialization.areCitraDirectoriesReady() &&
+            NativeLibrary.areKeysAvailable() &&
+            Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx) == null
+        ) {
+            options.add(
+                getString(R.string.fold3ds_overlay_chn_quick_banner) to {
+                    DownloadSystemFilesDialogFragment
+                        .newInstance(Fold3DSHomeMenuHelper.getChineseSystemTitleIds())
+                        .show(childFragmentManager, DownloadSystemFilesDialogFragment.TAG)
+                }
+            )
+        }
         options.add(
             getString(R.string.fold3ds_applet_classic_list) to {
                 findNavController().navigate(R.id.action_fold3dsHomeFragment_to_gamesFragment)
             }
         )
 
-        MaterialAlertDialogBuilder(requireContext())
+        MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.app_name)
             .setItems(options.map { it.first }.toTypedArray()) { _, which ->
                 options[which].second.invoke()
@@ -845,6 +832,8 @@ class Fold3DSHomeFragment : Fragment() {
                 if (isAdded && _binding != null) {
                     binding.fold3dsHomeShell.reloadPreferences()
                     applySkinToScreens()
+                    updateDriverAndResolutionBadge()
+                    updateTopBannerForSelectedItem()
                     if (!Fold3DSPreferences.isFrontendEnabled(requireContext())) {
                         dismiss()
                         findNavController().navigate(R.id.action_fold3dsHomeFragment_to_gamesFragment)
@@ -855,53 +844,53 @@ class Fold3DSHomeFragment : Fragment() {
         dialog.show(parentFragmentManager, Fold3DSSettingsDialogFragment.TAG)
     }
 
-    // ==================== AUTO-BOOT REAL 3DS HOME MENU ====================
-
-    private fun maybeAutoBootRealHomeMenu() {
-        val ctx = context ?: return
-        if (!Fold3DSPreferences.isAutoBootRealHomeMenu(ctx)) return
-        if (Fold3DSPreferences.autoBootConsumedThisSession) return
-        if (!DirectoryInitialization.areCitraDirectoriesReady()) return
-
-        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx)
-        if (bestHome != null) {
-            Fold3DSPreferences.autoBootConsumedThisSession = true
-            binding.root.post {
-                if (isAdded) {
-                    launchRealHomeMenu(bestHome)
-                }
-            }
-        }
-    }
-
     // ==================== VISUAL POLISH & STATUS BAR ====================
 
     private fun applySkinToScreens() {
         if (_binding == null || !isAdded) return
-        val isDark = Fold3DSPreferences.getSkin(requireContext()) == Fold3DSSkin.METALLIC_BLACK
+        val skin = Fold3DSPreferences.getSkin(requireContext())
+        val isDark = skin == Fold3DSSkin.METALLIC_BLACK
+
+        binding.topBackdropView.skin = skin
+        binding.bottomBackdropView.isDarkTheme = isDark
+        binding.viewTopBattery.isDarkTheme = isDark
+
         if (isDark) {
-            binding.topScreenContainer.setBackgroundResource(R.drawable.bg_fold3ds_top_dark)
-            binding.bottomScreenContainer.setBackgroundResource(R.drawable.bg_3ds_bottom_dark)
             binding.textTopBrand.setTextColor(Color.parseColor("#6CE0FF"))
             binding.textTopDriverBadge.setTextColor(Color.parseColor("#A5C2DE"))
+            binding.textTopGameCount.setTextColor(Color.parseColor("#A5C2DE"))
             binding.textTopDate.setTextColor(Color.parseColor("#B5CBE0"))
-            binding.textTopBattery.setTextColor(Color.parseColor("#69F0AE"))
+            binding.textTopBattery.setTextColor(Color.parseColor("#B5CBE0"))
             binding.textTopClock.setTextColor(Color.parseColor("#E6F2FF"))
             binding.textBannerTitle.setTextColor(Color.parseColor("#F1F7FF"))
             binding.textBannerSubtitle.setTextColor(Color.parseColor("#A4BCD4"))
             binding.textTopHints.setTextColor(Color.parseColor("#8FAAC6"))
+            binding.textFloatingTitlePill.setBackgroundResource(R.drawable.bg_3ds_floating_title_dark)
+            binding.textFloatingTitlePill.setTextColor(Color.parseColor("#E6F2FF"))
         } else {
-            binding.topScreenContainer.setBackgroundResource(R.drawable.bg_fold3ds_top_light)
-            binding.bottomScreenContainer.setBackgroundResource(R.drawable.bg_3ds_bottom_light)
             binding.textTopBrand.setTextColor(Color.parseColor("#006A99"))
             binding.textTopDriverBadge.setTextColor(Color.parseColor("#3A5875"))
+            binding.textTopGameCount.setTextColor(Color.parseColor("#3A5875"))
             binding.textTopDate.setTextColor(Color.parseColor("#2C4A66"))
-            binding.textTopBattery.setTextColor(Color.parseColor("#0B7A4B"))
+            binding.textTopBattery.setTextColor(Color.parseColor("#2C4A66"))
             binding.textTopClock.setTextColor(Color.parseColor("#17324D"))
             binding.textBannerTitle.setTextColor(Color.parseColor("#10253B"))
             binding.textBannerSubtitle.setTextColor(Color.parseColor("#476480"))
             binding.textTopHints.setTextColor(Color.parseColor("#3B5570"))
+            binding.textFloatingTitlePill.setBackgroundResource(R.drawable.bg_3ds_floating_title)
+            binding.textFloatingTitlePill.setTextColor(Color.parseColor("#18324C"))
         }
+    }
+
+    private fun updateDriverAndResolutionBadge() {
+        if (_binding == null || !isAdded) return
+        val scale = Fold3DSPreferences.getHomeMenuResolutionScale(requireContext())
+        val base = if (cachedDriverName.isBlank()) {
+            getString(R.string.fold3ds_driver_default_badge)
+        } else {
+            cachedDriverName
+        }
+        binding.textTopDriverBadge.text = "$base · ${scale}×"
     }
 
     private fun updateTopStatusBar() {
@@ -909,20 +898,36 @@ class Fold3DSHomeFragment : Fragment() {
         val now = Date()
         binding.textTopClock.text = clockFormatter.format(now)
         binding.textTopDate.text = dateFormatter.format(now)
-        val batteryPct = readBatteryPercent()
-        binding.textTopBattery.text = if (batteryPct >= 0) "$batteryPct%" else ""
+
+        val count = currentGames.count { !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId) }
+        binding.textTopGameCount.text = getString(R.string.fold3ds_top_software_count, count)
+
+        val (pct, charging) = readBatteryState()
+        if (pct >= 0) {
+            binding.viewTopBattery.visibility = View.VISIBLE
+            binding.viewTopBattery.batteryPercent = pct
+            binding.viewTopBattery.isCharging = charging
+            binding.textTopBattery.text = "$pct%"
+        } else {
+            binding.viewTopBattery.visibility = View.GONE
+            binding.textTopBattery.text = ""
+        }
     }
 
-    private fun readBatteryPercent(): Int = try {
+    private fun readBatteryState(): Pair<Int, Boolean> = try {
         val intent = requireContext().registerReceiver(
             null,
             IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         )
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        if (level >= 0 && scale > 0) (level * 100) / scale else -1
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        val pct = if (level >= 0 && scale > 0) (level * 100) / scale else -1
+        pct to charging
     } catch (_: Throwable) {
-        -1
+        -1 to false
     }
 
     private fun startBannerFloatAnimation() {

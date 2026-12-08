@@ -73,13 +73,6 @@
             android:layout_marginTop="4dp"
             android:text="@string/fold3ds_settings_enable_frontend" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/switch_auto_boot_home"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/fold3ds_settings_auto_boot_real_home" />
-
         <com.google.android.material.textview.MaterialTextView
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="match_parent"

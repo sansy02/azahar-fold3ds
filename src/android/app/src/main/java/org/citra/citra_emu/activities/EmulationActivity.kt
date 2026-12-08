@@ -238,6 +238,7 @@ class EmulationActivity : AppCompatActivity() {
         // (a game started straight from a launcher never passes the main screen: here too,
         // before the game's own settings are read and before the core reads any for it)
         SettingsFile.resetNativeExecutionOnce(CitraSettings.activeSettings)
+        Fold3DSHomeMenuHelper.ensureFirstLaunch4xAndChineseDefaults(this)
         // Ensure real 3DS HOME Menu always receives Chinese language + 4x default resolution
         val matchedHomeMenu = Fold3DSHomeMenuHelper.findInstalledByGame(this, game)
         if (matchedHomeMenu != null) {

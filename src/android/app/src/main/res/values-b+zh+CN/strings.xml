@@ -842,7 +842,7 @@
     <string name="fold3ds_enter_desktop_desc">切换到内置的 3DS 仿真机身外壳与双屏主桌面前端</string>
     <string name="fold3ds_top_brand">Azahar Fold 3DS</string>
     <string name="fold3ds_driver_default_badge">Vulkan · RF 引擎</string>
-    <string name="fold3ds_top_hints">Ⓐ 启动 · Ⓨ 选项 · Ⓧ 缩放 · L/R 切换分类 · HOME 快捷菜单</string>
+    <string name="fold3ds_top_hints">Ⓐ 启动 · Ⓨ 选项/分辨率 · Ⓧ 缩放 · L/R 翻页 · HOME 快捷菜单</string>
     <string name="fold3ds_tab_all">全部</string>
     <string name="fold3ds_tab_games">游戏</string>
     <string name="fold3ds_tab_system">系统与工具</string>
@@ -867,12 +867,12 @@
     <string name="fold3ds_insert_cartridge">插入为卡带（供真实 3DS 主菜单识别）</string>
     <string name="fold3ds_eject_cartridge">弹出当前卡带</string>
 
-    <string name="fold3ds_applet_azahar_settings">模拟器设置 (RF)</string>
+    <string name="fold3ds_applet_azahar_settings">本体设置</string>
     <string name="fold3ds_applet_azahar_settings_desc">配置骁龙 Vulkan 优化、下屏独立分辨率、超采样、音频与语言</string>
-    <string name="fold3ds_applet_download_sys">下载官方系统文件</string>
-    <string name="fold3ds_applet_download_sys_desc">内置 NUS 下载器，无需实体 3DS 即可补齐完整系统文件与原生桌面</string>
-    <string name="fold3ds_applet_shell_settings">机身外壳与触感</string>
-    <string name="fold3ds_applet_shell_settings_desc">切换 New 3DS 配色、调整顶部 L/R 热区、微调 Z Fold7 线性马达手感</string>
+    <string name="fold3ds_applet_download_sys">官方中文系统</string>
+    <string name="fold3ds_applet_download_sys_desc">下载或管理官方 3DS 系统文件（默认 CHN 简体中文）及原生系统应用</string>
+    <string name="fold3ds_applet_shell_settings">主题与外壳</string>
+    <string name="fold3ds_applet_shell_settings_desc">切换 New 3DS 配色、默认 4× 分辨率、转轴 L/R 与 Z Fold7 线性马达手感</string>
     <string name="fold3ds_applet_gpu_driver">GPU 驱动管理</string>
     <string name="fold3ds_applet_gpu_driver_desc">安装或切换 Adreno Turnip 开源 Vulkan 驱动</string>
     <string name="fold3ds_applet_game_folders">添加游戏目录</string>
@@ -917,7 +917,7 @@
     <string name="fold3ds_quick_azahar_settings">Azahar RF 画面与性能设置</string>
     <string name="fold3ds_quick_send_real_home">发送真实 3DS HOME 键信号</string>
     <string name="fold3ds_quick_full_drawer">打开完整模拟器侧边菜单</string>
-    <string name="fold3ds_quick_exit_to_home">退出游戏并返回 3DS 桌面</string>
+    <string name="fold3ds_quick_exit_to_home">关闭软件返回主菜单</string>
 
     <!-- v0.3.0 原生 3DS 中文主菜单融合、转轴 L/R 与默认 4× 分辨率 -->
     <string name="fold3ds_shell_btn_menu">功能</string>
@@ -925,7 +925,7 @@
     <string name="fold3ds_region_chn_label">中国大陆 CHN · 简体中文</string>
     <string name="fold3ds_region_twn_label">中国港台 TWN · 繁体中文</string>
     <string name="fold3ds_real_home_title_with_region">真实 3DS 原生主菜单（%1$s）</string>
-    <string name="fold3ds_settings_home_res_section">3DS 原生主菜单分辨率（默认 4× 高清）</string>
+    <string name="fold3ds_settings_home_res_section">默认画面内部分辨率（默认 4× 高清）</string>
     <string name="fold3ds_aes_keys_missing">缺少 AES 密钥文件，请先前往“下载官方系统文件”页面查看配置指引。</string>
     <string name="fold3ds_res_applied_toast">已切换为 %1$d× 内部分辨率</string>
     <string name="fold3ds_sys_download_ready_title">中文 3DS 官方系统已就绪</string>
@@ -990,5 +990,12 @@
     <string name="fold3ds_tool_load">即时读档</string>
     <string name="fold3ds_tool_nus">下载中文系统</string>
     <string name="fold3ds_tool_more">更多功能</string>
+
+    <!-- v0.5.0 统一单一 3DS 中文系统桌面 -->
+    <string name="fold3ds_top_software_count">软件 %1$d</string>
+    <string name="fold3ds_sys_download_ready_toast">官方中文 3DS 系统文件已就绪</string>
+    <string name="fold3ds_game_res_option_custom">画面分辨率：当前 %1$d×（单游戏自定义）</string>
+    <string name="fold3ds_game_res_option_global">画面分辨率：当前 %1$d×（跟随全局默认）</string>
+    <string name="fold3ds_game_res_follow_global">跟随全局默认（%1$d×）</string>
 
     </resources>

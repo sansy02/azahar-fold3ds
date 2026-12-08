@@ -158,6 +158,7 @@ class Fold3DSHomeAdapter(
                     iconView.imageTintList = null
                     iconView.scaleType = ImageView.ScaleType.CENTER_CROP
                     cardContainer.setBackgroundResource(R.drawable.bg_fold3ds_tile_frame)
+                    cardContainer.elevation = 2f * dp
                     val bmp = decodeGameIcon(item.game)
                     if (bmp != null) {
                         iconView.setImageBitmap(bmp)
@@ -177,29 +178,6 @@ class Fold3DSHomeAdapter(
                     }
                 }
 
-                is Fold3DSHomeItem.RealHomeMenuTile -> {
-                    val pad = (12f * dp).toInt()
-                    iconView.setPadding(pad, pad, pad, pad)
-                    iconView.scaleType = ImageView.ScaleType.FIT_CENTER
-                    iconView.setImageResource(R.drawable.ic_home)
-                    iconView.setColorFilter(Color.WHITE)
-                    val bg = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        if (item.homeMenuPath != null) {
-                            intArrayOf(Color.parseColor("#00B8FF"), Color.parseColor("#0066CC"))
-                        } else {
-                            intArrayOf(Color.parseColor("#64748B"), Color.parseColor("#334155"))
-                        }
-                    ).apply {
-                        cornerRadius = 14f * dp
-                    }
-                    cardContainer.background = bg
-                    badgeView?.let { badge ->
-                        badge.visibility = View.VISIBLE
-                        badge.text = if (item.homeMenuPath != null) "HOME" else "GET"
-                    }
-                }
-
                 is Fold3DSHomeItem.AppletTile -> {
                     val pad = (13f * dp).toInt()
                     iconView.setPadding(pad, pad, pad, pad)
@@ -213,6 +191,7 @@ class Fold3DSHomeAdapter(
                         cornerRadius = 14f * dp
                     }
                     cardContainer.background = bg
+                    cardContainer.elevation = 2f * dp
                     badgeView?.let { badge ->
                         badge.visibility = View.VISIBLE
                         badge.text = item.kind.badgeText

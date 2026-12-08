@@ -65,9 +65,7 @@ data class Fold3DSGeometry(
     val faceButtonRadius: Float,
     val startRect: RectF,
     val selectRect: RectF,
-    val homeRect: RectF,
-    val dockMenuRect: RectF,
-    val dockGamesRect: RectF
+    val homeRect: RectF
 ) {
     /**
      * Writes the exact [topScreenRect] and [bottomScreenRect] pixel coordinates into Azahar's
@@ -404,8 +402,8 @@ data class Fold3DSGeometry(
                 selectTop + pillH
             )
 
-            // --- BOTTOM CHIN: Centered HOME pill flanked by integrated MENU & GAMES pills ---
-            val homeW = (bottomScreenRect.width() * 0.29f).coerceIn(72f * dp, 134f * dp)
+            // --- BOTTOM CHIN: Authentic single centered wide HOME pill ---
+            val homeW = (bottomScreenRect.width() * 0.30f).coerceIn(76f * dp, 140f * dp)
             val homeH = (chinHeight * 0.48f).coerceIn(20f * dp, 32f * dp)
             val homeCenterY = deckBottom + chinHeight * 0.48f
             val homeRect = RectF(
@@ -413,21 +411,6 @@ data class Fold3DSGeometry(
                 homeCenterY - homeH * 0.5f,
                 w * 0.5f + homeW * 0.5f,
                 homeCenterY + homeH * 0.5f
-            )
-
-            val dockGap = 14f * dp
-            val dockW = (homeW * 0.88f).coerceIn(64f * dp, 116f * dp)
-            val dockMenuRect = RectF(
-                (homeRect.left - dockGap - dockW).coerceAtLeast(10f * dp),
-                homeRect.top,
-                (homeRect.left - dockGap).coerceAtLeast(10f * dp + dockW),
-                homeRect.bottom
-            )
-            val dockGamesRect = RectF(
-                (homeRect.right + dockGap).coerceAtMost(w - 10f * dp - dockW),
-                homeRect.top,
-                (homeRect.right + dockGap + dockW).coerceAtMost(w - 10f * dp),
-                homeRect.bottom
             )
 
             return Fold3DSGeometry(
@@ -468,9 +451,7 @@ data class Fold3DSGeometry(
                 faceButtonRadius = faceButtonRadius,
                 startRect = startRect,
                 selectRect = selectRect,
-                homeRect = homeRect,
-                dockMenuRect = dockMenuRect,
-                dockGamesRect = dockGamesRect
+                homeRect = homeRect
             )
         }
 
@@ -545,13 +526,6 @@ data class Fold3DSGeometry(
             } else {
                 null
             }
-
-            // Compact top-corner quick dock buttons (since L/R sit at the hinge)
-            val topDockW = (w * 0.22f).coerceIn(58f * dp, 84f * dp)
-            val topDockH = 22f * dp
-            val topDockY = ((topBezelRect.top - topDockH) * 0.5f).coerceAtLeast(4f * dp)
-            val dockMenuRect = RectF(edgeMargin, topDockY, edgeMargin + topDockW, topDockY + topDockH)
-            val dockGamesRect = RectF(w - edgeMargin - topDockW, topDockY, w - edgeMargin, topDockY + topDockH)
 
             // Full-width physical controls deck underneath the bottom screen
             val controlsTop = bottomBezelRect.bottom + 12f * dp
@@ -660,9 +634,7 @@ data class Fold3DSGeometry(
                 faceButtonRadius = faceButtonRadius,
                 startRect = startRect,
                 selectRect = selectRect,
-                homeRect = homeRect,
-                dockMenuRect = dockMenuRect,
-                dockGamesRect = dockGamesRect
+                homeRect = homeRect
             )
         }
 

@@ -1244,7 +1244,7 @@
     <string name="fold3ds_enter_desktop_desc">Switch to the built-in Nintendo 3DS console shell and dual-screen OS frontend</string>
     <string name="fold3ds_top_brand">Azahar Fold 3DS</string>
     <string name="fold3ds_driver_default_badge">Vulkan · RF</string>
-    <string name="fold3ds_top_hints">A Launch · Y Options · X Zoom · L/R Filter · HOME Quick Menu</string>
+    <string name="fold3ds_top_hints">A Launch · Y Options/Res · X Zoom · L/R Page · HOME Quick Menu</string>
     <string name="fold3ds_tab_all">All</string>
     <string name="fold3ds_tab_games">Games</string>
     <string name="fold3ds_tab_system">System</string>
@@ -1327,7 +1327,7 @@
     <string name="fold3ds_region_chn_label">CHN · Simplified Chinese</string>
     <string name="fold3ds_region_twn_label">TWN · Traditional Chinese</string>
     <string name="fold3ds_real_home_title_with_region">Nintendo 3DS HOME Menu (%1$s)</string>
-    <string name="fold3ds_settings_home_res_section">Real 3DS HOME Menu Resolution (Default 4×)</string>
+    <string name="fold3ds_settings_home_res_section">Default Internal Resolution (Default 4× HD)</string>
     <string name="fold3ds_aes_keys_missing">AES keys are missing. Please place aes_keys.txt in the sysdata folder first.</string>
     <string name="fold3ds_res_applied_toast">Resolution set to %1$d×</string>
     <string name="fold3ds_sys_download_ready_title">3DS System Files Ready</string>
@@ -1392,5 +1392,12 @@
     <string name="fold3ds_tool_load">Load State</string>
     <string name="fold3ds_tool_nus">Download OS</string>
     <string name="fold3ds_tool_more">More Tools</string>
+
+    <!-- v0.5.0 Unified Single 3DS OS Polish -->
+    <string name="fold3ds_top_software_count">Titles %1$d</string>
+    <string name="fold3ds_sys_download_ready_toast">Official Chinese 3DS system files ready</string>
+    <string name="fold3ds_game_res_option_custom">Resolution: %1$d× (Custom)</string>
+    <string name="fold3ds_game_res_option_global">Resolution: %1$d× (Global)</string>
+    <string name="fold3ds_game_res_follow_global">Follow Global Default (%1$d×)</string>
 
 </resources>

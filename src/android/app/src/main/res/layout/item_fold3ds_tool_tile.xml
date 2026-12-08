@@ -12,8 +12,8 @@
 
     <FrameLayout
         android:id="@+id/tool_tile_ring"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
         android:padding="3dp">
 
         <FrameLayout

@@ -58,6 +58,7 @@ object Fold3DSHomeMenuHelper {
     )
 
     private val ALL_HOME_TITLE_IDS: Set<Long> = REGION_TITLE_IDS.values.toSet()
+    private val perGameResCache = HashMap<Long, Int>()
 
     // Chinese-first priority order
     private val PRIORITY_REGIONS = intArrayOf(
@@ -133,11 +134,42 @@ object Fold3DSHomeMenuHelper {
         title = context.getString(R.string.fold3ds_real_home_title_with_region, menu.displayLabel),
         path = menu.path,
         titleId = menu.titleId,
-        isInstalled = true,
+        isInstalled = false,
         isSystemTitle = true,
         isVisibleSystemTitle = true,
         filename = ""
     )
+
+    /**
+     * One-time default initialization on Z Fold7: sets default global internal resolution to 4x
+     * (16 quarters -> resolution_factor=4) and defaults emulated system language to Simplified
+     * Chinese when running on Chinese locale, without ever overwriting user changes later.
+     */
+    fun ensureFirstLaunch4xAndChineseDefaults(context: Context) {
+        if (Fold3DSPreferences.isDefault4xApplied(context)) return
+        if (!DirectoryInitialization.areCitraDirectoriesReady()) return
+        try {
+            val settings = CitraSettings.activeSettings
+            val targetScale = Fold3DSPreferences.getHomeMenuResolutionScale(context)
+            val quarters = targetScale * 4
+            // Only bump if still at stock 1x (4 quarters) or unset
+            if (settings.getGlobalOrNull(IntSetting.RESOLUTION_FACTOR) == null ||
+                settings.getGlobalOrDefault(IntSetting.RESOLUTION_FACTOR) <= 4
+            ) {
+                settings.setGlobal(IntSetting.RESOLUTION_FACTOR, quarters)
+                SettingsFile.saveSetting(IntSetting.RESOLUTION_FACTOR, settings)
+            }
+            if (Fold3DSPreferences.isPreferChineseHomeMenu(context)) {
+                SystemSaveGame.load()
+                SystemSaveGame.setSystemLanguage(LANGUAGE_SIMPLIFIED_CHINESE)
+                SystemSaveGame.setCountryCode(COUNTRY_CHINA)
+                SystemSaveGame.save()
+            }
+            Fold3DSPreferences.setDefault4xApplied(context, true)
+        } catch (e: Throwable) {
+            Log.error("[Fold3DSHomeMenuHelper] Failed to apply first-launch defaults: ${e.message}")
+        }
+    }
 
     /**
      * Ensures the real 3DS HOME Menu boots with:
@@ -219,22 +251,72 @@ object Fold3DSHomeMenuHelper {
     }
 
     /**
+     * Returns the per-game resolution scale (1..6) for [titleId], or `0` if inheriting global.
+     */
+    fun getPerGameResolutionScale(titleId: Long): Int {
+        if (titleId == 0L || !DirectoryInitialization.areCitraDirectoriesReady()) return 0
+        perGameResCache[titleId]?.let { return it }
+        val gameId = String.format("%016X", titleId)
+        val result = try {
+            val temp = CitraSettings()
+            SettingsFile.loadGlobalSettings(temp)
+            SettingsFile.loadCustomSettings(temp, gameId)
+            if (temp.hasOverride(IntSetting.RESOLUTION_FACTOR)) {
+                (temp.get(IntSetting.RESOLUTION_FACTOR) / 4).coerceIn(1, 6)
+            } else {
+                0
+            }
+        } catch (_: Throwable) {
+            0
+        }
+        perGameResCache[titleId] = result
+        return result
+    }
+
+    /**
+     * Sets a per-game internal resolution override (`1..6`), or clears it to inherit global (`0`).
+     */
+    fun setPerGameResolutionScale(titleId: Long, scaleOrZeroForGlobal: Int) {
+        if (titleId == 0L || !DirectoryInitialization.areCitraDirectoriesReady()) return
+        val gameId = String.format("%016X", titleId)
+        try {
+            val temp = CitraSettings()
+            SettingsFile.loadGlobalSettings(temp)
+            SettingsFile.loadCustomSettings(temp, gameId)
+            val normalized = if (scaleOrZeroForGlobal <= 0) 0 else scaleOrZeroForGlobal.coerceIn(1, 6)
+            if (normalized == 0) {
+                temp.clearOverride(IntSetting.RESOLUTION_FACTOR)
+                temp.clearOverride(IntSetting.BOTTOM_RESOLUTION_FACTOR)
+            } else {
+                val quarters = normalized * 4
+                temp.setOverride(IntSetting.RESOLUTION_FACTOR, quarters)
+                temp.setOverride(IntSetting.BOTTOM_RESOLUTION_FACTOR, 0)
+            }
+            SettingsFile.saveCustomFile(temp)
+            perGameResCache[titleId] = normalized
+        } catch (e: Throwable) {
+            Log.error("[Fold3DSHomeMenuHelper] Failed to set per-game resolution: ${e.message}")
+        }
+    }
+
+    /**
      * Live-updates the HOME Menu resolution while running and reloads the renderer settings.
      */
     fun updateRunningHomeMenuResolution(context: Context, titleId: Long, newScale: Int) {
         val clamped = newScale.coerceIn(1, 6)
         Fold3DSPreferences.setHomeMenuResolutionScale(context, clamped)
+        if (!DirectoryInitialization.areCitraDirectoriesReady()) return
         val quarters = clamped * 4
-        if (titleId != 0L && isHomeMenuTitleId(titleId)) {
-            writeHomeMenuResolutionOverride(titleId, clamped)
-        } else {
-            val settings = CitraSettings.activeSettings
-            settings.setByCurrentState(IntSetting.RESOLUTION_FACTOR, quarters)
-            settings.setByCurrentState(IntSetting.BOTTOM_RESOLUTION_FACTOR, 0)
-            SettingsFile.saveSetting(IntSetting.RESOLUTION_FACTOR, settings)
-            SettingsFile.saveSetting(IntSetting.BOTTOM_RESOLUTION_FACTOR, settings)
-        }
         try {
+            if (titleId != 0L && isHomeMenuTitleId(titleId)) {
+                writeHomeMenuResolutionOverride(titleId, clamped)
+            } else {
+                val settings = CitraSettings.activeSettings
+                settings.setByCurrentState(IntSetting.RESOLUTION_FACTOR, quarters)
+                settings.setByCurrentState(IntSetting.BOTTOM_RESOLUTION_FACTOR, 0)
+                SettingsFile.saveSetting(IntSetting.RESOLUTION_FACTOR, settings)
+                SettingsFile.saveSetting(IntSetting.BOTTOM_RESOLUTION_FACTOR, settings)
+            }
             NativeLibrary.reloadSettings()
         } catch (e: Throwable) {
             Log.error("[Fold3DSHomeMenuHelper] Failed to reload resolution: ${e.message}")

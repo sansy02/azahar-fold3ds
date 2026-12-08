@@ -1,22 +1,25 @@
 # Azahar Fold 3DS
 
-**专为折叠屏（首发适配三星 Galaxy Z Fold7）打造的一体化 3DS 掌机模拟器与仿真前端。**
+**专为折叠屏（首发适配三星 Galaxy Z Fold7）打造的一体化 3DS 掌机模拟器与单一中文原生风格系统前端。**
 
-An integrated Nintendo 3DS emulator & console-style frontend built for foldable Android devices (starting with **Samsung Galaxy Z Fold7**), combining:
+An integrated Nintendo 3DS emulator & unified native-style 3DS OS frontend built for foldable Android devices (starting with **Samsung Galaxy Z Fold7**), combining:
 
 - **骁龙/Adreno 性能底座**：基于 [rfandango/azahar-rf](https://github.com/rfandango/azahar-rf) (`experimental`)，完整保留 Adreno Vulkan 管线优化、下屏独立分辨率、超采样与 Turnip 驱动安全探测机制。
-- **官方系统文件与全格式兼容**：定向移植自 [AzaharPlus/AzaharPlus](https://github.com/AzaharPlus/AzaharPlus)，支持内置官方 3DS 系统文件一键下载（无需实体 3DS 导机）、`.3ds` / `.z3ds` / `.cci` / `.zcci` / `.cia` / `.zcia` 全格式直读与解密，以及将游戏目录作品直接挂载到真实 3DS HOME 主菜单。
-- **Z Fold7 专属仿真 3DS 外壳遮罩与双段微动触感**：默认适配 Z Fold7 竖屏展开（1968×2184）与横屏悬停翻盖（2184×1968，支持 Jetpack WindowManager 折痕对齐），内置 **New 3DS 珍珠白 / 金属黑 / 超任 SFC 灰 / 薄荷白** 4 套配色、**转轴两侧极简 L/R 触控区**、机身底部 **「功能」/「HOME」/「卡带」** 快捷中控键、按键物理按压下沉与十字键 3D 倾斜动效、X 轴线性马达双段锅仔片触感。
-- **真实中文 3DS 原生主菜单 × DDScitra 风格融合体验（默认 4× 高清）**：打开 App 自动直进真实任天堂 3DS 原生主菜单（优先中国大陆 CHN 简体中文 / 港台 TWN 繁体中文，默认 **4× 内部分辨率**），并内置 1:1 复刻 3DS HOME 菜单视觉（四角青色选中框、空槽网格、顶部功能图标栏、`−/+` 缩放与弧形双底栏）的**下屏原位融合面板**——点机身「功能」/「卡带」/「HOME」仅在 4:3 下屏内部展开，上屏真实 3DS 画面始终保持完整可见，随时切分辨率、插卡/直启游戏、管理目录、装 CIA 与调 Azahar RF 设置。
+- **官方系统文件与全格式兼容**：定向移植自 [AzaharPlus/AzaharPlus](https://github.com/AzaharPlus/AzaharPlus)，支持内置官方 3DS 系统文件下载（默认中国大陆 CHN 简体中文）、`.3ds` / `.z3ds` / `.cci` / `.zcci` / `.cia` / `.zcia` 全格式直读与解密。
+- **Z Fold7 专属仿真 3DS 外壳遮罩与双段微动触感**：默认适配 Z Fold7 竖屏展开（1968×2184）与横屏悬停翻盖（2184×1968，支持 Jetpack WindowManager 折痕对齐），内置 **New 3DS 珍珠白 / 金属黑 / 超任 SFC 灰 / 薄荷白** 4 套配色、**转轴两侧极简 L/R 触控区**、居中单颗 **HOME** 实体药丸键、按键物理按压下沉与十字键 3D 倾斜动效、X 轴线性马达双段锅仔片触感。
+- **单一统一、零冗余的中文 3DS 原生风格系统（默认 4× 高清）**：彻底移除双桌面套娃与开机自动跳转原生固件导致的闪退路径。打开 App 即可直接进入无限趋近真实任天堂 3DS 原生 HOME 菜单的单一中文双屏系统：
+  - **上屏动态视效**：3DS 光晕点阵与柔和漂浮光环背景、4 格迷你电池/时钟/软件计数状态栏、3D 悬停旋转软件图标与底部椭圆形投影。
+  - **下屏 1:1 3DS 网格**：精细点阵磨砂底板、顶部 5 颗快捷功能气泡（游戏目录 / 安装 CIA / 官方中文系统 / GPU 驱动 / RF 设置）+ `−/+` 1~4 排图标缩放、悬停软件标题气泡、四角青色选中光标、空槽占位格与弧形双底栏（`选项` 支持单游戏 1×~6× 分辨率快捷切换、`打开` 一键启动）。
+  - **极简游戏内 HOME 暂停菜单**：游玩中按底部居中 **HOME** 键，仅在 4:3 下屏展开简洁的 3×2 3DS 快捷面板（实时 1×~6× 分辨率步进、即时存/读档、外壳触感、超分超采样、RF 设置、更多功能），随时继续游玩或一键关闭软件返回 3DS 主菜单。
 
 ---
 
 ## 开发路线 / Roadmap
 
-- [x] **阶段 1（v0.1 底座合流）**：基于 `azahar-rf` 建立独立共存包名（`io.github.sansy02.azahar.fold3ds`），移植 `AzaharPlus` 官方系统文件下载（NUS）、加密 ROM 解密与全格式主菜单挂载，打通 GitHub Actions `arm64-v8a` 云端自动编译。
+- [x] **阶段 1（v0.1 底座合流）**：基于 `azahar-rf` 建立独立共存包名（`io.github.sansy02.azahar.fold3ds`），移植 `AzaharPlus` 官方系统文件下载（NUS）、加密 ROM 解密与全格式支持，打通 GitHub Actions `arm64-v8a` 云端自动编译。
 - [x] **阶段 2（v0.2 仿真机身遮罩）**：Z Fold7 竖屏 1968×2184 / 横屏翻盖 2184×1968 仿真遮罩、4 套 New 3DS 配色（默认珍珠白）、动态按压视觉反馈与 X 轴线性马达双段触感。
-- [x] **阶段 3（v0.3–v0.4 DDScitra 风格 × 真实中文 3DS 原生主菜单融合）**：开机自动直进真实中文 3DS 原生主菜单（默认 4× 高清，优先 CHN 简体中文）、L/R 移至转轴位置、1:1 3DS HOME 菜单外观与下屏原位融合面板（不遮挡上屏，原生实体按键可直接导航）。
-- [ ] **阶段 4（v0.5 体验打磨）**：3DS 系统交互音效、自定义主题壁纸与更多折叠屏设备实机精调。
+- [x] **阶段 3（v0.5 单一统一中文 3DS 原生风格系统重构）**：根治开机自启原生固件闪退问题，彻底清除冗余双桌面与多弹窗，重构为单一统一、1:1 贴近原生 3DS HOME 菜单的中文双屏系统（默认 4× 分辨率、转轴 L/R、1~4 排缩放、单游戏快捷分辨率与极简下屏 HOME 暂停菜单）。
+- [ ] **阶段 4（后续打磨）**：3DS 原生交互音效、自定义主题背景与更多折叠屏设备实机精调。
 
 ---
 
