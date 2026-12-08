@@ -68,10 +68,12 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
         AmbientOrb(0.52f, 0.22f, 0.09f, 0.36f, 5.2f, 22)
     )
 
-    private val frameTick = Runnable {
-        if (animating && visibility == VISIBLE && isAttachedToWindow) {
-            invalidate()
-            postDelayed(frameTick, 33L) // Smooth ~30fps ambient drift, negligible CPU
+    private val frameTick: Runnable = object : Runnable {
+        override fun run() {
+            if (animating && visibility == VISIBLE && isAttachedToWindow) {
+                invalidate()
+                postDelayed(this, 33L) // Smooth ~30fps ambient drift, negligible CPU
+            }
         }
     }
 
