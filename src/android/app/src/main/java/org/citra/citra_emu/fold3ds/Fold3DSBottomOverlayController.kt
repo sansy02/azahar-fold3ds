@@ -73,6 +73,7 @@ class Fold3DSBottomOverlayController(
     private val toolAdapter = ToolGridAdapter { entry ->
         if (!entry.enabled) return@ToolGridAdapter
         haptics.playUiConfirm()
+        Fold3DSSoundEffects.playConfirmLaunch(context)
         handleToolClick(entry.id)
     }
 
@@ -83,6 +84,7 @@ class Fold3DSBottomOverlayController(
 
         binding.overlayBtnClose.setOnClickListener {
             haptics.playUiTick()
+            Fold3DSSoundEffects.playHomeClose(context)
             hide()
         }
         binding.overlayResMinus.setOnClickListener { stepResolution(-1) }
@@ -90,10 +92,12 @@ class Fold3DSBottomOverlayController(
 
         binding.overlayBottomLeftBtn.setOnClickListener {
             haptics.playUiTick()
+            Fold3DSSoundEffects.playHomeClose(context)
             hide()
         }
         binding.overlayBottomRightBtn.setOnClickListener {
             haptics.playUiConfirm()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
             hide(notifyCallback = false)
             callbacks.onCloseGameToHome()
         }
@@ -116,7 +120,10 @@ class Fold3DSBottomOverlayController(
     }
 
     fun applySkin() {
-        val isDark = Fold3DSPreferences.getSkin(context) == Fold3DSSkin.METALLIC_BLACK
+        val skin = Fold3DSPreferences.getSkin(context)
+        val homeTheme = Fold3DSPreferences.getHomeTheme(context)
+        val isDark = homeTheme.resolveDark(skin)
+        binding.overlayBackdropView.homeTheme = homeTheme
         binding.overlayBackdropView.isDarkTheme = isDark
         toolAdapter.isDarkTheme = isDark
         toolAdapter.notifyDataSetChanged()
@@ -139,6 +146,7 @@ class Fold3DSBottomOverlayController(
 
         if (!isShowing) {
             isShowing = true
+            Fold3DSSoundEffects.playHomeOpen(context)
             val root = binding.root
             root.alpha = 0f
             root.translationY = 16f
@@ -176,6 +184,7 @@ class Fold3DSBottomOverlayController(
         when (buttonType) {
             NativeLibrary.ButtonType.BUTTON_B -> {
                 haptics.playUiTick()
+                Fold3DSSoundEffects.playHomeClose(context)
                 hide()
             }
             NativeLibrary.ButtonType.DPAD_LEFT -> moveToolSelection(-1)
@@ -186,6 +195,7 @@ class Fold3DSBottomOverlayController(
                 toolAdapter.getSelected()?.let {
                     if (it.enabled) {
                         haptics.playUiConfirm()
+                        Fold3DSSoundEffects.playConfirmLaunch(context)
                         handleToolClick(it.id)
                     }
                 }
@@ -200,6 +210,7 @@ class Fold3DSBottomOverlayController(
         currentResolutionScale = next
         binding.overlayResValue.text = "${next}×"
         haptics.playUiTick()
+        Fold3DSSoundEffects.playCursorMove(context)
         callbacks.onResolutionChanged(next)
     }
 
@@ -277,6 +288,7 @@ class Fold3DSBottomOverlayController(
     private fun moveToolSelection(delta: Int) {
         if (toolAdapter.moveSelection(delta)) {
             haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(context)
         }
     }
 

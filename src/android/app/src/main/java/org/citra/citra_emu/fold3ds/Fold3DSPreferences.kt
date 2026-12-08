@@ -32,6 +32,13 @@ object Fold3DSPreferences {
     private const val KEY_GRID_ROWS = "fold3ds_grid_rows"
     private const val KEY_ORIENTATION_MODE = "fold3ds_orientation_mode"
     private const val KEY_HOME_FILTER = "fold3ds_home_filter"
+    private const val KEY_SOUND_EFFECTS_ENABLED = "fold3ds_sound_effects_enabled"
+    private const val KEY_AUTO_HIDE_GAMEPAD = "fold3ds_auto_hide_gamepad"
+    private const val KEY_HINGE_OFFSET_PCT = "fold3ds_hinge_offset_pct"
+    private const val KEY_SHOULDER_OFFSET_PCT = "fold3ds_shoulder_offset_pct"
+    private const val KEY_HOME_THEME_ID = "fold3ds_home_theme_id"
+    private const val KEY_PINNED_GAMES = "fold3ds_pinned_games"
+    private const val KEY_HOME_SORT_MODE = "fold3ds_home_sort_mode"
 
     const val ORIENTATION_PORTRAIT = 0
     const val ORIENTATION_AUTO = 1
@@ -40,6 +47,9 @@ object Fold3DSPreferences {
     const val FILTER_ALL = 0
     const val FILTER_GAMES = 1
     const val FILTER_SYSTEM = 2
+
+    const val SORT_RECENT = 0
+    const val SORT_TITLE = 1
 
     private fun prefs(context: Context): SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
@@ -169,5 +179,68 @@ object Fold3DSPreferences {
 
     fun setHomeFilter(context: Context, filter: Int) {
         prefs(context).edit { putInt(KEY_HOME_FILTER, filter) }
+    }
+
+    fun isSoundEffectsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SOUND_EFFECTS_ENABLED, true)
+
+    fun setSoundEffectsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_SOUND_EFFECTS_ENABLED, enabled) }
+    }
+
+    fun isAutoHideControlsForGamepad(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_AUTO_HIDE_GAMEPAD, true)
+
+    fun setAutoHideControlsForGamepad(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_AUTO_HIDE_GAMEPAD, enabled) }
+    }
+
+    /** Vertical fine-tuning offset for the 3DS hinge line (-10..+10 percent of height). */
+    fun getHingeOffsetPercent(context: Context): Int =
+        prefs(context).getInt(KEY_HINGE_OFFSET_PCT, 0).coerceIn(-10, 10)
+
+    fun setHingeOffsetPercent(context: Context, percent: Int) {
+        prefs(context).edit { putInt(KEY_HINGE_OFFSET_PCT, percent.coerceIn(-10, 10)) }
+    }
+
+    /** Vertical fine-tuning offset for hinge-mounted L/R pads (-12..+12 percent of height). */
+    fun getShoulderOffsetPercent(context: Context): Int =
+        prefs(context).getInt(KEY_SHOULDER_OFFSET_PCT, 0).coerceIn(-12, 12)
+
+    fun setShoulderOffsetPercent(context: Context, percent: Int) {
+        prefs(context).edit { putInt(KEY_SHOULDER_OFFSET_PCT, percent.coerceIn(-12, 12)) }
+    }
+
+    fun getHomeTheme(context: Context): Fold3DSHomeTheme =
+        Fold3DSHomeTheme.fromId(prefs(context).getString(KEY_HOME_THEME_ID, Fold3DSHomeTheme.AUTO.id))
+
+    fun setHomeTheme(context: Context, theme: Fold3DSHomeTheme) {
+        prefs(context).edit { putString(KEY_HOME_THEME_ID, theme.id) }
+    }
+
+    fun getPinnedGameKeys(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_PINNED_GAMES, emptySet())?.toSet() ?: emptySet()
+
+    fun isGamePinned(context: Context, key: String): Boolean =
+        getPinnedGameKeys(context).contains(key)
+
+    fun toggleGamePinned(context: Context, key: String): Boolean {
+        val next = getPinnedGameKeys(context).toMutableSet()
+        val nowPinned = if (next.contains(key)) {
+            next.remove(key)
+            false
+        } else {
+            next.add(key)
+            true
+        }
+        prefs(context).edit { putStringSet(KEY_PINNED_GAMES, next) }
+        return nowPinned
+    }
+
+    fun getHomeSortMode(context: Context): Int =
+        prefs(context).getInt(KEY_HOME_SORT_MODE, SORT_RECENT)
+
+    fun setHomeSortMode(context: Context, mode: Int) {
+        prefs(context).edit { putInt(KEY_HOME_SORT_MODE, mode) }
     }
 }

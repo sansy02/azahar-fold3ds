@@ -5,24 +5,29 @@
 package org.citra.citra_emu.fold3ds
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
  * Renders the authentic Nintendo 3DS HOME Menu live Top Screen backdrop:
- * soft pearlescent horizon glow, subtle micro-grid texture, gently drifting
- * translucent glossy 3DS ambient rings, and a soft elliptical pedestal shadow
- * beneath the rotating 3D software showcase.
+ * supports 6 built-in 3DS color themes AND user-chosen custom album wallpaper with a soft
+ * translucent readability scrim, micro-grid lattice, drifting ambient 3DS glossy bubbles,
+ * and elliptical pedestal shadow beneath the 3D rotating showcase icon.
  */
 class Fold3DSTopBackdropView @JvmOverloads constructor(
     context: Context,
@@ -38,6 +43,25 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
                 invalidate()
             }
         }
+
+    var homeTheme: Fold3DSHomeTheme = Fold3DSHomeTheme.AUTO
+        set(value) {
+            if (field != value) {
+                field = value
+                if (value == Fold3DSHomeTheme.CUSTOM_WALLPAPER) {
+                    reloadCustomWallpaper()
+                }
+                rebuildShaders()
+                invalidate()
+            }
+        }
+
+    private var wallpaperBitmap: Bitmap? = null
+    private var wallpaperLastModified: Long = -1L
+    private val wallpaperSrcRect = Rect()
+    private val wallpaperDstRect = RectF()
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -72,14 +96,46 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
         override fun run() {
             if (animating && visibility == VISIBLE && isAttachedToWindow) {
                 invalidate()
-                postDelayed(this, 33L) // Smooth ~30fps ambient drift, negligible CPU
+                postDelayed(this, 33L)
             }
         }
+    }
+
+    fun reloadCustomWallpaper() {
+        val file = Fold3DSHomeTheme.wallpaperFile(context)
+        if (!file.exists() || file.length() <= 128L) {
+            wallpaperBitmap = null
+            wallpaperLastModified = -1L
+            invalidate()
+            return
+        }
+        val mtime = file.lastModified()
+        if (mtime == wallpaperLastModified && wallpaperBitmap != null) {
+            return
+        }
+        wallpaperBitmap = try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            val maxDim = max(bounds.outWidth, bounds.outHeight)
+            while (maxDim / sample > 1280) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (_: Throwable) {
+            null
+        }
+        wallpaperLastModified = mtime
+        invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         startTimeMs = SystemClock.uptimeMillis()
+        if (homeTheme == Fold3DSHomeTheme.CUSTOM_WALLPAPER) {
+            reloadCustomWallpaper()
+        }
         startAmbientLoop()
     }
 
@@ -111,12 +167,16 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
         rebuildShaders()
     }
 
-    private fun rebuildShaders() {
-        if (width <= 0 || height <= 0) return
-        val w = width.toFloat()
-        val h = height.toFloat()
-
-        val (topC, midC, botC, glowC) = when (skin) {
+    private fun resolveColors(): Quad {
+        if (homeTheme != Fold3DSHomeTheme.AUTO) {
+            return Quad(
+                homeTheme.topGradTop,
+                homeTheme.topGradMid,
+                homeTheme.topGradBot,
+                homeTheme.topGlow
+            )
+        }
+        return when (skin) {
             Fold3DSSkin.METALLIC_BLACK -> Quad(
                 Color.parseColor("#1B283A"),
                 Color.parseColor("#111B29"),
@@ -142,6 +202,13 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
                 Color.parseColor("#55FFFFFF")
             )
         }
+    }
+
+    private fun rebuildShaders() {
+        if (width <= 0 || height <= 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val (topC, midC, botC, glowC) = resolveColors()
 
         bgPaint.shader = LinearGradient(
             0f,
@@ -162,7 +229,22 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             Shader.TileMode.CLAMP
         )
 
-        val shadowAlpha = if (skin == Fold3DSSkin.METALLIC_BLACK) 95 else 46
+        scrimPaint.shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            h,
+            intArrayOf(
+                Color.argb(128, 8, 16, 28),
+                Color.argb(92, 8, 16, 28),
+                Color.argb(148, 8, 16, 28)
+            ),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP
+        )
+
+        val isDark = homeTheme.resolveDark(skin)
+        val shadowAlpha = if (isDark) 95 else 46
         shadowPaint.shader = RadialGradient(
             w * 0.5f,
             h * 0.57f,
@@ -179,30 +261,54 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val dp = resources.displayMetrics.density
+        val isDark = homeTheme.resolveDark(skin)
 
-        // 1. Base 3DS sky-pearl gradient + center luminance glow
-        canvas.drawRect(0f, 0f, w, h, bgPaint)
-        canvas.drawRect(0f, 0f, w, h, horizonPaint)
-
-        // 2. Subtle Nintendo 3DS fine dot lattice
-        val isDark = skin == Fold3DSSkin.METALLIC_BLACK
-        gridPaint.color = if (isDark) Color.argb(22, 130, 210, 255) else Color.argb(26, 60, 125, 175)
-        val step = 16f * dp
-        val dotR = 1.1f * dp
-        var y = step * 0.5f
-        while (y < h) {
-            var x = step * 0.5f
-            while (x < w) {
-                canvas.drawCircle(x, y, dotR, gridPaint)
-                x += step
+        val bmp = if (homeTheme == Fold3DSHomeTheme.CUSTOM_WALLPAPER) wallpaperBitmap else null
+        if (bmp != null && !bmp.isRecycled) {
+            // Center-crop custom album wallpaper smoothly + translucent readability scrim
+            val viewAspect = w / h
+            val bmpAspect = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+            if (bmpAspect > viewAspect) {
+                val cropW = (bmp.height * viewAspect).toInt().coerceAtMost(bmp.width)
+                val xOff = (bmp.width - cropW) / 2
+                wallpaperSrcRect.set(xOff, 0, xOff + cropW, bmp.height)
+            } else {
+                val cropH = (bmp.width / viewAspect).toInt().coerceAtMost(bmp.height)
+                val yOff = (bmp.height - cropH) / 2
+                wallpaperSrcRect.set(0, yOff, bmp.width, yOff + cropH)
             }
-            y += step
+            wallpaperDstRect.set(0f, 0f, w, h)
+            canvas.drawBitmap(bmp, wallpaperSrcRect, wallpaperDstRect, bitmapPaint)
+            canvas.drawRect(0f, 0f, w, h, scrimPaint)
+        } else {
+            // 1. Base 3DS sky-pearl / themed gradient + center luminance glow
+            canvas.drawRect(0f, 0f, w, h, bgPaint)
+            canvas.drawRect(0f, 0f, w, h, horizonPaint)
+
+            // 2. Subtle Nintendo 3DS fine dot lattice
+            gridPaint.color = if (isDark) {
+                Color.argb(22, 130, 210, 255)
+            } else {
+                Color.argb(26, 60, 125, 175)
+            }
+            val step = 16f * dp
+            val dotR = 1.1f * dp
+            var y = step * 0.5f
+            while (y < h) {
+                var x = step * 0.5f
+                while (x < w) {
+                    canvas.drawCircle(x, y, dotR, gridPaint)
+                    x += step
+                }
+                y += step
+            }
         }
 
         // 3. Soft drifting Nintendo 3DS ambient glossy bubbles
         val t = (SystemClock.uptimeMillis() - startTimeMs) / 1000f
+        val accent = homeTheme.accentColor
         val orbRgb = if (isDark) Color.rgb(66, 200, 255) else Color.rgb(255, 255, 255)
-        val ringRgb = if (isDark) Color.rgb(110, 224, 255) else Color.rgb(0, 174, 239)
+        val ringRgb = if (isDark) Color.rgb(110, 224, 255) else accent
         bubbleRingPaint.strokeWidth = 1.1f * dp
 
         for (orb in orbs) {
@@ -210,11 +316,12 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             val cx = w * orb.baseX + cos(angle.toDouble()).toFloat() * 14f * dp
             val cy = h * orb.baseY + sin((angle * 1.25f + PI / 3).toDouble()).toFloat() * 10f * dp
             val r = h * orb.radiusFraction
+            val alpha = if (bmp != null) (orb.alpha * 0.45f).toInt() else orb.alpha
 
-            bubbleFillPaint.color = Color.argb(orb.alpha, Color.red(orbRgb), Color.green(orbRgb), Color.blue(orbRgb))
+            bubbleFillPaint.color = Color.argb(alpha, Color.red(orbRgb), Color.green(orbRgb), Color.blue(orbRgb))
             canvas.drawCircle(cx, cy, r, bubbleFillPaint)
 
-            bubbleRingPaint.color = Color.argb((orb.alpha * 0.7f).toInt(), Color.red(ringRgb), Color.green(ringRgb), Color.blue(ringRgb))
+            bubbleRingPaint.color = Color.argb((alpha * 0.7f).toInt(), Color.red(ringRgb), Color.green(ringRgb), Color.blue(ringRgb))
             canvas.drawCircle(cx, cy, r, bubbleRingPaint)
         }
 

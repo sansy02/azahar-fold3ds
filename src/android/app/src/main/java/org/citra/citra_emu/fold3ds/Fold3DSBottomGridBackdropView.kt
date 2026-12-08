@@ -14,7 +14,8 @@ import android.util.AttributeSet
 import android.view.View
 
 /**
- * Subtle Nintendo 3DS HOME Menu Bottom Screen satin dot-grid surface.
+ * Subtle Nintendo 3DS HOME Menu Bottom Screen satin dot-grid surface, synchronized with
+ * the active [Fold3DSHomeTheme] and hardware shell finish.
  */
 class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
     context: Context,
@@ -23,6 +24,15 @@ class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     var isDarkTheme: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                rebuildShader()
+                invalidate()
+            }
+        }
+
+    var homeTheme: Fold3DSHomeTheme = Fold3DSHomeTheme.AUTO
         set(value) {
             if (field != value) {
                 field = value
@@ -42,35 +52,32 @@ class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
     private fun rebuildShader() {
         if (width <= 0 || height <= 0) return
         val h = height.toFloat()
-        bgPaint.shader = if (isDarkTheme) {
-            LinearGradient(
-                0f,
-                0f,
-                0f,
-                h,
-                intArrayOf(
-                    Color.parseColor("#1D2634"),
-                    Color.parseColor("#151C27"),
-                    Color.parseColor("#111722")
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
+        val colors = when {
+            homeTheme != Fold3DSHomeTheme.AUTO -> intArrayOf(
+                homeTheme.botGradTop,
+                homeTheme.botGradMid,
+                homeTheme.botGradBot
             )
-        } else {
-            LinearGradient(
-                0f,
-                0f,
-                0f,
-                h,
-                intArrayOf(
-                    Color.parseColor("#FAFCFF"),
-                    Color.parseColor("#EFF5FB"),
-                    Color.parseColor("#E3ECF6")
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
+            isDarkTheme -> intArrayOf(
+                Color.parseColor("#1D2634"),
+                Color.parseColor("#151C27"),
+                Color.parseColor("#111722")
+            )
+            else -> intArrayOf(
+                Color.parseColor("#FAFCFF"),
+                Color.parseColor("#EFF5FB"),
+                Color.parseColor("#E3ECF6")
             )
         }
+        bgPaint.shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            h,
+            colors,
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -82,7 +89,8 @@ class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
 
         canvas.drawRect(0f, 0f, w, h, bgPaint)
 
-        dotPaint.color = if (isDarkTheme) {
+        val dark = if (homeTheme == Fold3DSHomeTheme.AUTO) isDarkTheme else homeTheme.isDark
+        dotPaint.color = if (dark) {
             Color.argb(24, 150, 210, 255)
         } else {
             Color.argb(30, 88, 128, 168)

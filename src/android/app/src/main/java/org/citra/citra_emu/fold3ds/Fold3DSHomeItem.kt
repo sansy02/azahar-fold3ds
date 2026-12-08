@@ -16,7 +16,7 @@ import org.citra.citra_emu.model.Game
 sealed class Fold3DSHomeItem {
     abstract val stableId: String
 
-    data class GameTile(val game: Game) : Fold3DSHomeItem() {
+    data class GameTile(val game: Game, val isPinned: Boolean = false) : Fold3DSHomeItem() {
         override val stableId: String = "game:${game.path}:${game.titleId}"
     }
 

@@ -58,20 +58,109 @@
 
         </com.google.android.material.chip.ChipGroup>
 
-        <!-- Shell & Startup Mode Section -->
+        <!-- 3DS HOME Desktop Theme & Wallpaper Section -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/TextAppearance.Material3.LabelLarge"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/fold3ds_settings_home_theme_section" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_pick_wallpaper"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="34dp"
+                android:text="@string/fold3ds_settings_pick_wallpaper" />
+        </LinearLayout>
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chip_group_home_theme"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_auto"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_auto" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_sky"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_sky_pearl" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_black"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_basic_black" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_sakura"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_sakura_pink" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_mint"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_mint_leaf" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_wallpaper"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_custom_wallpaper" />
+        </com.google.android.material.chip.ChipGroup>
+
+        <!-- Shell, Sound & Startup Mode Section -->
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/switch_shell_enabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:text="@string/fold3ds_settings_enable_shell" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/switch_frontend_enabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:text="@string/fold3ds_settings_enable_frontend" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_sound_effects"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/fold3ds_settings_sound_effects" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_auto_hide_gamepad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/fold3ds_settings_auto_hide_gamepad" />
 
         <com.google.android.material.textview.MaterialTextView
             style="@style/TextAppearance.Material3.LabelLarge"
@@ -170,7 +259,7 @@
 
         </com.google.android.material.chip.ChipGroup>
 
-        <!-- Controls Tuning Section -->
+        <!-- Controls & Ergonomic Fine-Tuning Section -->
         <com.google.android.material.textview.MaterialTextView
             style="@style/TextAppearance.Material3.LabelLarge"
             android:layout_width="match_parent"
@@ -206,6 +295,36 @@
             android:stepSize="5"
             android:valueFrom="75"
             android:valueTo="135" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_shoulder_offset"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/slider_shoulder_offset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="-12"
+            android:valueTo="12" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/text_hinge_offset"
+            style="@style/TextAppearance.Material3.BodyMedium"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/slider_hinge_offset"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="-10"
+            android:valueTo="10" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/text_controls_scale"

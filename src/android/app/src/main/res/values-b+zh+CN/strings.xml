@@ -998,4 +998,28 @@
     <string name="fold3ds_game_res_option_global">画面分辨率：当前 %1$d×（跟随全局默认）</string>
     <string name="fold3ds_game_res_follow_global">跟随全局默认（%1$d×）</string>
 
+    <!-- v0.6.0 3DS 音效、主题壁纸、置顶搜索与通用折叠屏适配 -->
+    <string name="fold3ds_settings_home_theme_section">3DS 主菜单主题配色与壁纸</string>
+    <string name="fold3ds_settings_pick_wallpaper">从相册选壁纸</string>
+    <string name="fold3ds_theme_auto">跟随外壳</string>
+    <string name="fold3ds_theme_sky_pearl">经典天蓝</string>
+    <string name="fold3ds_theme_basic_black">曜石深黑</string>
+    <string name="fold3ds_theme_sakura_pink">樱花粉红</string>
+    <string name="fold3ds_theme_mint_leaf">森林薄荷</string>
+    <string name="fold3ds_theme_custom_wallpaper">相册壁纸</string>
+    <string name="fold3ds_wallpaper_saved_toast">已应用自定义 3DS 桌面壁纸</string>
+    <string name="fold3ds_wallpaper_failed_toast">无法读取所选图片，请重试</string>
+    <string name="fold3ds_settings_sound_effects">开启 3DS 原生风格交互音效</string>
+    <string name="fold3ds_settings_auto_hide_gamepad">连接外接蓝牙/USB 手柄时自动隐藏虚拟键（最大化双屏）</string>
+    <string name="fold3ds_settings_shoulder_offset">转轴 L/R 上下位置微调：%1$s</string>
+    <string name="fold3ds_settings_hinge_offset">机身转轴上下位置微调：%1$s</string>
+    <string name="fold3ds_pin_game">★ 置顶到主菜单最前</string>
+    <string name="fold3ds_unpin_game">取消置顶</string>
+    <string name="fold3ds_pinned_toast">已星标置顶到 3DS 主菜单最前</string>
+    <string name="fold3ds_unpinned_toast">已取消星标置顶</string>
+    <string name="fold3ds_search_title">快捷搜索 3DS 软件</string>
+    <string name="fold3ds_search_hint">输入游戏名或厂商关键词…</string>
+    <string name="fold3ds_sort_switch_title">软件排序：切换为按名称排序</string>
+    <string name="fold3ds_sort_switch_recent">软件排序：切换为最近游玩优先</string>
+
     </resources>

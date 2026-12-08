@@ -16,9 +16,13 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.hardware.input.InputManager
 import android.util.AttributeSet
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -74,6 +78,22 @@ class Fold3DSShellView @JvmOverloads constructor(
 
     private var foldBounds: Rect? = null
     private var isHorizontalFold: Boolean = false
+    private var isHalfOpened: Boolean = false
+    private var isFoldSeparating: Boolean = false
+    private var cutoutTop: Int = 0
+    private var cutoutBottom: Int = 0
+    private var cutoutLeft: Int = 0
+    private var cutoutRight: Int = 0
+    private var externalGamepadConnected: Boolean = false
+
+    private val inputManager: InputManager? =
+        context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+
+    private val inputDeviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refreshExternalGamepadState()
+        override fun onInputDeviceRemoved(deviceId: Int) = refreshExternalGamepadState()
+        override fun onInputDeviceChanged(deviceId: Int) = refreshExternalGamepadState()
+    }
 
     // --- Live input & smooth animation state ---
     private val buttonTargets = HashMap<Int, Boolean>()
@@ -150,6 +170,22 @@ class Fold3DSShellView @JvmOverloads constructor(
         isFocusable = false
         setWillNotDraw(false)
         initButtonStates()
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            if (cut.top != cutoutTop || cut.bottom != cutoutBottom ||
+                cut.left != cutoutLeft || cut.right != cutoutRight
+            ) {
+                cutoutTop = cut.top
+                cutoutBottom = cut.bottom
+                cutoutLeft = cut.left
+                cutoutRight = cut.right
+                if (width > 0 && height > 0) {
+                    recomputeGeometry(width, height)
+                    invalidate()
+                }
+            }
+            insets
+        }
     }
 
     private fun initButtonStates() {
@@ -178,19 +214,68 @@ class Fold3DSShellView @JvmOverloads constructor(
 
     fun reloadPreferences() {
         skin = Fold3DSPreferences.getSkin(context)
+        externalGamepadConnected = detectExternalGamepad()
         if (width > 0 && height > 0) {
             recomputeGeometry(width, height)
         }
         invalidate()
     }
 
-    fun updateFoldingFeature(bounds: Rect?, horizontal: Boolean) {
-        if (foldBounds == bounds && isHorizontalFold == horizontal) return
+    fun updateFoldingFeature(
+        bounds: Rect?,
+        horizontal: Boolean,
+        halfOpened: Boolean = false,
+        separating: Boolean = false
+    ) {
+        if (foldBounds == bounds &&
+            isHorizontalFold == horizontal &&
+            isHalfOpened == halfOpened &&
+            isFoldSeparating == separating
+        ) {
+            return
+        }
         foldBounds = bounds?.let { Rect(it) }
         isHorizontalFold = horizontal
+        isHalfOpened = halfOpened
+        isFoldSeparating = separating
         if (width > 0 && height > 0) {
             recomputeGeometry(width, height)
             invalidate()
+        }
+    }
+
+    fun isExternalGamepadActive(): Boolean = externalGamepadConnected
+
+    private fun refreshExternalGamepadState() {
+        val connected = detectExternalGamepad()
+        if (connected != externalGamepadConnected) {
+            externalGamepadConnected = connected
+            if (connected) {
+                releaseAllInputs()
+            }
+            if (width > 0 && height > 0) {
+                recomputeGeometry(width, height)
+                invalidate()
+            }
+        }
+    }
+
+    private fun detectExternalGamepad(): Boolean {
+        val mgr = inputManager ?: return false
+        return try {
+            for (id in mgr.inputDeviceIds) {
+                val dev = mgr.getInputDevice(id) ?: continue
+                if (dev.isVirtual) continue
+                val src = dev.sources
+                val isGamepad = (src and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                val isJoystick = (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+                if (isGamepad || isJoystick) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -231,7 +316,21 @@ class Fold3DSShellView @JvmOverloads constructor(
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        externalGamepadConnected = detectExternalGamepad()
+        try {
+            inputManager?.registerInputDeviceListener(inputDeviceListener, null)
+        } catch (_: Throwable) {
+        }
+        ViewCompat.requestApplyInsets(this)
+    }
+
     override fun onDetachedFromWindow() {
+        try {
+            inputManager?.unregisterInputDeviceListener(inputDeviceListener)
+        } catch (_: Throwable) {
+        }
         removeCallbacks(animatorRunnable)
         animationRunning = false
         releaseAllInputs()
@@ -239,16 +338,27 @@ class Fold3DSShellView @JvmOverloads constructor(
     }
 
     private fun recomputeGeometry(w: Int, h: Int) {
+        val hideControls = externalGamepadConnected &&
+            Fold3DSPreferences.isAutoHideControlsForGamepad(context)
         val g = Fold3DSGeometry.compute(
             viewWidth = w,
             viewHeight = h,
             density = resources.displayMetrics.density,
             foldBounds = foldBounds,
             isHorizontalFold = isHorizontalFold,
+            isHalfOpened = isHalfOpened,
+            isFoldSeparating = isFoldSeparating,
+            cutoutTop = cutoutTop,
+            cutoutBottom = cutoutBottom,
+            cutoutLeft = cutoutLeft,
+            cutoutRight = cutoutRight,
             shoulderScale = Fold3DSPreferences.getShoulderScale(context),
             controlsScale = Fold3DSPreferences.getControlsScale(context),
             showCStick = Fold3DSPreferences.isShowCStick(context),
-            showZlZr = Fold3DSPreferences.isShowZlZr(context)
+            showZlZr = Fold3DSPreferences.isShowZlZr(context),
+            hingeOffsetPct = Fold3DSPreferences.getHingeOffsetPercent(context),
+            shoulderOffsetPct = Fold3DSPreferences.getShoulderOffsetPercent(context),
+            hideVirtualControls = hideControls
         )
         geometry = g
         rebuildStaticShellGeometry(g)
@@ -356,78 +466,80 @@ class Fold3DSShellView @JvmOverloads constructor(
         // 4. Cylindrical 3DS Hinge + Power/Wi-Fi LEDs
         drawHinge(canvas, g, dp)
 
-        // 5. Minimal upper-corner L / R (and optional ZL / ZR) touch zones
-        drawShoulderPad(canvas, g.lRect, "L", NativeLibrary.ButtonType.TRIGGER_L, dp)
-        drawShoulderPad(canvas, g.rRect, "R", NativeLibrary.ButtonType.TRIGGER_R, dp)
-        g.zlRect?.let { drawShoulderPad(canvas, it, "ZL", NativeLibrary.ButtonType.BUTTON_ZL, dp) }
-        g.zrRect?.let { drawShoulderPad(canvas, it, "ZR", NativeLibrary.ButtonType.BUTTON_ZR, dp) }
+        if (!g.hideVirtualControls) {
+            // 5. Minimal hinge-level L / R (and optional ZL / ZR) touch zones
+            drawShoulderPad(canvas, g.lRect, "L", NativeLibrary.ButtonType.TRIGGER_L, dp)
+            drawShoulderPad(canvas, g.rRect, "R", NativeLibrary.ButtonType.TRIGGER_R, dp)
+            g.zlRect?.let { drawShoulderPad(canvas, it, "ZL", NativeLibrary.ButtonType.BUTTON_ZL, dp) }
+            g.zrRect?.let { drawShoulderPad(canvas, it, "ZR", NativeLibrary.ButtonType.BUTTON_ZR, dp) }
 
-        // 6. Physical Circle Pad
-        drawCirclePad(canvas, g, dp)
+            // 6. Physical Circle Pad
+            drawCirclePad(canvas, g, dp)
 
-        // 7. Physical 3D-tilting D-Pad
-        drawDpad(canvas, g, dp)
+            // 7. Physical 3D-tilting D-Pad
+            drawDpad(canvas, g, dp)
 
-        // 8. Optional New 3DS C-Stick
-        g.cStickCenter?.let { drawCStick(canvas, it.x, it.y, g.cStickRadius, dp) }
+            // 8. Optional New 3DS C-Stick
+            g.cStickCenter?.let { drawCStick(canvas, it.x, it.y, g.cStickRadius, dp) }
 
-        // 9. Physical A / B / X / Y Face Buttons with sink animation
-        drawFaceButton(
-            canvas,
-            g.buttonACenter.x,
-            g.buttonACenter.y,
-            g.faceButtonRadius,
-            "A",
-            skin.buttonAColor,
-            NativeLibrary.ButtonType.BUTTON_A,
-            dp
-        )
-        drawFaceButton(
-            canvas,
-            g.buttonBCenter.x,
-            g.buttonBCenter.y,
-            g.faceButtonRadius,
-            "B",
-            skin.buttonBColor,
-            NativeLibrary.ButtonType.BUTTON_B,
-            dp
-        )
-        drawFaceButton(
-            canvas,
-            g.buttonXCenter.x,
-            g.buttonXCenter.y,
-            g.faceButtonRadius,
-            "X",
-            skin.buttonXColor,
-            NativeLibrary.ButtonType.BUTTON_X,
-            dp
-        )
-        drawFaceButton(
-            canvas,
-            g.buttonYCenter.x,
-            g.buttonYCenter.y,
-            g.faceButtonRadius,
-            "Y",
-            skin.buttonYColor,
-            NativeLibrary.ButtonType.BUTTON_Y,
-            dp
-        )
+            // 9. Physical A / B / X / Y Face Buttons with sink animation
+            drawFaceButton(
+                canvas,
+                g.buttonACenter.x,
+                g.buttonACenter.y,
+                g.faceButtonRadius,
+                "A",
+                skin.buttonAColor,
+                NativeLibrary.ButtonType.BUTTON_A,
+                dp
+            )
+            drawFaceButton(
+                canvas,
+                g.buttonBCenter.x,
+                g.buttonBCenter.y,
+                g.faceButtonRadius,
+                "B",
+                skin.buttonBColor,
+                NativeLibrary.ButtonType.BUTTON_B,
+                dp
+            )
+            drawFaceButton(
+                canvas,
+                g.buttonXCenter.x,
+                g.buttonXCenter.y,
+                g.faceButtonRadius,
+                "X",
+                skin.buttonXColor,
+                NativeLibrary.ButtonType.BUTTON_X,
+                dp
+            )
+            drawFaceButton(
+                canvas,
+                g.buttonYCenter.x,
+                g.buttonYCenter.y,
+                g.faceButtonRadius,
+                "Y",
+                skin.buttonYColor,
+                NativeLibrary.ButtonType.BUTTON_Y,
+                dp
+            )
 
-        // 10. Physical START / SELECT pills
-        drawSmallPillButton(
-            canvas,
-            g.startRect,
-            "START",
-            NativeLibrary.ButtonType.BUTTON_START,
-            dp
-        )
-        drawSmallPillButton(
-            canvas,
-            g.selectRect,
-            "SELECT",
-            NativeLibrary.ButtonType.BUTTON_SELECT,
-            dp
-        )
+            // 10. Physical START / SELECT pills
+            drawSmallPillButton(
+                canvas,
+                g.startRect,
+                "START",
+                NativeLibrary.ButtonType.BUTTON_START,
+                dp
+            )
+            drawSmallPillButton(
+                canvas,
+                g.selectRect,
+                "SELECT",
+                NativeLibrary.ButtonType.BUTTON_SELECT,
+                dp
+            )
+        }
 
         // 11. Centered bottom-chin HOME capsule button (authentic single New 3DS HOME pill)
         drawHomeButton(canvas, g.homeRect, dp)
@@ -1090,7 +1202,32 @@ class Fold3DSShellView @JvmOverloads constructor(
         val dp = g.density
         val padSlop = 10f * dp
 
-        // 1. Upper-corner L / R / ZL / ZR (check first so corner touches always work)
+        // 1. Screen windows (always active even in Pure External Gamepad Mode)
+        if (g.bottomScreenRect.contains(x, y)) {
+            if (passThroughScreens) return false
+            if (touchscreenPointerId == -1) {
+                touchscreenPointerId = pointerId
+                activePointers[pointerId] = PointerBinding(PointerRole.TOUCHSCREEN)
+                inputListener?.onTouchScreenDown(x, y)
+            }
+            return true
+        }
+        if (g.topScreenRect.contains(x, y)) {
+            return !passThroughScreens
+        }
+
+        // 2. Centered HOME pill (always active even when external gamepad hides virtual controls)
+        if (containsWithSlop(g.homeRect, x, y, padSlop)) {
+            activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_HOME)
+            setButtonState(NativeLibrary.ButtonType.BUTTON_HOME, pressed = true, withHaptic = true)
+            return true
+        }
+
+        if (g.hideVirtualControls) {
+            return true
+        }
+
+        // 3. Hinge-level L / R / ZL / ZR
         if (containsWithSlop(g.lRect, x, y, 8f * dp)) {
             activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.TRIGGER_L)
             setButtonState(NativeLibrary.ButtonType.TRIGGER_L, pressed = true, withHaptic = true)
@@ -1116,21 +1253,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             }
         }
 
-        // 2. Screen windows
-        if (g.bottomScreenRect.contains(x, y)) {
-            if (passThroughScreens) return false
-            if (touchscreenPointerId == -1) {
-                touchscreenPointerId = pointerId
-                activePointers[pointerId] = PointerBinding(PointerRole.TOUCHSCREEN)
-                inputListener?.onTouchScreenDown(x, y)
-            }
-            return true
-        }
-        if (g.topScreenRect.contains(x, y)) {
-            return !passThroughScreens
-        }
-
-        // 3. Circle Pad
+        // 4. Circle Pad
         if (circlePadPointerId == -1 &&
             hypot((x - g.circlePadCenter.x).toDouble(), (y - g.circlePadCenter.y).toDouble()) <=
             g.circlePadWellRadius + 14f * dp
@@ -1142,7 +1265,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             return true
         }
 
-        // 4. D-Pad
+        // 5. D-Pad
         val dpadHitR = g.dpadSpan * 0.56f + 10f * dp
         if (dpadPointerId == -1 &&
             hypot((x - g.dpadCenter.x).toDouble(), (y - g.dpadCenter.y).toDouble()) <= dpadHitR
@@ -1153,7 +1276,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             return true
         }
 
-        // 5. Optional C-Stick
+        // 6. Optional C-Stick
         g.cStickCenter?.let { cCenter ->
             if (cStickPointerId == -1 &&
                 hypot((x - cCenter.x).toDouble(), (y - cCenter.y).toDouble()) <= g.cStickRadius + 14f * dp
@@ -1166,7 +1289,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             }
         }
 
-        // 6. A / B / X / Y Face Buttons (supports rolling thumb between buttons)
+        // 7. A / B / X / Y Face Buttons (supports rolling thumb between buttons)
         val hitFace = hitTestFaceButton(g, x, y, g.faceButtonRadius + 10f * dp)
         if (hitFace != -1) {
             activePointers[pointerId] = PointerBinding(PointerRole.FACE_CLUSTER, hitFace)
@@ -1174,7 +1297,7 @@ class Fold3DSShellView @JvmOverloads constructor(
             return true
         }
 
-        // 7. START / SELECT / HOME
+        // 8. START / SELECT
         if (containsWithSlop(g.startRect, x, y, padSlop)) {
             activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_START)
             setButtonState(NativeLibrary.ButtonType.BUTTON_START, pressed = true, withHaptic = true)
@@ -1183,11 +1306,6 @@ class Fold3DSShellView @JvmOverloads constructor(
         if (containsWithSlop(g.selectRect, x, y, padSlop)) {
             activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_SELECT)
             setButtonState(NativeLibrary.ButtonType.BUTTON_SELECT, pressed = true, withHaptic = true)
-            return true
-        }
-        if (containsWithSlop(g.homeRect, x, y, padSlop)) {
-            activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_HOME)
-            setButtonState(NativeLibrary.ButtonType.BUTTON_HOME, pressed = true, withHaptic = true)
             return true
         }
 

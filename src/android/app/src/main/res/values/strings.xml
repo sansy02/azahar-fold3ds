@@ -1400,4 +1400,28 @@
     <string name="fold3ds_game_res_option_global">Resolution: %1$d× (Global)</string>
     <string name="fold3ds_game_res_follow_global">Follow Global Default (%1$d×)</string>
 
+    <!-- v0.6.0 3DS Sound Effects, Themes/Wallpaper, Pins, Search & Universal Foldable Geometry -->
+    <string name="fold3ds_settings_home_theme_section">3DS HOME Menu Theme &amp; Wallpaper</string>
+    <string name="fold3ds_settings_pick_wallpaper">Pick Photo</string>
+    <string name="fold3ds_theme_auto">Follow Shell</string>
+    <string name="fold3ds_theme_sky_pearl">Sky Pearl</string>
+    <string name="fold3ds_theme_basic_black">Basic Black</string>
+    <string name="fold3ds_theme_sakura_pink">Sakura Pink</string>
+    <string name="fold3ds_theme_mint_leaf">Mint Leaf</string>
+    <string name="fold3ds_theme_custom_wallpaper">Album Wallpaper</string>
+    <string name="fold3ds_wallpaper_saved_toast">Custom 3DS wallpaper applied</string>
+    <string name="fold3ds_wallpaper_failed_toast">Could not load selected image</string>
+    <string name="fold3ds_settings_sound_effects">Enable 3DS UI Chimes &amp; Sound Effects</string>
+    <string name="fold3ds_settings_auto_hide_gamepad">Auto-Hide Touch Controls When Gamepad Connected</string>
+    <string name="fold3ds_settings_shoulder_offset">Hinge L/R Vertical Offset: %1$s</string>
+    <string name="fold3ds_settings_hinge_offset">Console Hinge Vertical Offset: %1$s</string>
+    <string name="fold3ds_pin_game">★ Pin to Front of HOME Menu</string>
+    <string name="fold3ds_unpin_game">Unpin from Front</string>
+    <string name="fold3ds_pinned_toast">Pinned to front of 3DS HOME Menu</string>
+    <string name="fold3ds_unpinned_toast">Removed from pinned titles</string>
+    <string name="fold3ds_search_title">Search 3DS Software</string>
+    <string name="fold3ds_search_hint">Filter by game title or publisher…</string>
+    <string name="fold3ds_sort_switch_title">Sort Mode: Switch to Alphabetical</string>
+    <string name="fold3ds_sort_switch_recent">Sort Mode: Switch to Recently Played</string>
+
 </resources>

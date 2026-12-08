@@ -86,6 +86,7 @@ import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fold3ds.Fold3DSSettingsDialogFragment
 import org.citra.citra_emu.fold3ds.Fold3DSShellView
+import org.citra.citra_emu.fold3ds.Fold3DSSoundEffects
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.DirectoryInitializationState
@@ -132,6 +133,8 @@ class EmulationFragment :
     private var lastSurfaceHeight: Int = 0
     private var currentFoldBounds: Rect? = null
     private var currentFoldHorizontal: Boolean = false
+    private var currentFoldHalfOpened: Boolean = false
+    private var currentFoldSeparating: Boolean = false
     private var bottomOverlayController: Fold3DSBottomOverlayController? = null
     private var overlayPausedEmulation: Boolean = false
 
@@ -1884,6 +1887,7 @@ class EmulationFragment :
     private fun setupFold3DSShell() {
         val shellView = binding.fold3dsShellView
         shellView.passThroughScreens = false
+        Fold3DSSoundEffects.ensureInitialized(requireContext())
 
         bottomOverlayController = Fold3DSBottomOverlayController(
             context = requireContext(),
@@ -2040,7 +2044,7 @@ class EmulationFragment :
             }
         }
 
-        // Track Z Fold7 horizontal hinge bounds automatically in Clamshell / Flex Mode
+        // Track foldable hinge bounds, Flex Mode half-opened posture, and separating creases
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WindowInfoTracker.getOrCreate(requireActivity())
@@ -2052,9 +2056,18 @@ class EmulationFragment :
                         val bounds = feature?.bounds
                         val horizontal =
                             feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
+                        val halfOpened = feature?.state == FoldingFeature.State.HALF_OPENED
+                        val separating = feature?.isSeparating == true
                         currentFoldBounds = bounds
                         currentFoldHorizontal = horizontal
-                        binding.fold3dsShellView.updateFoldingFeature(bounds, horizontal)
+                        currentFoldHalfOpened = halfOpened
+                        currentFoldSeparating = separating
+                        binding.fold3dsShellView.updateFoldingFeature(
+                            bounds = bounds,
+                            horizontal = horizontal,
+                            halfOpened = halfOpened,
+                            separating = separating
+                        )
                     }
             }
         }
@@ -2088,17 +2101,32 @@ class EmulationFragment :
     private fun applyFold3DSSurfaceLayout(width: Int, height: Int) {
         val ctx = context ?: return
         if (width <= 0 || height <= 0) return
-        val g = Fold3DSGeometry.compute(
-            viewWidth = width,
-            viewHeight = height,
-            density = resources.displayMetrics.density,
-            foldBounds = currentFoldBounds,
-            isHorizontalFold = currentFoldHorizontal,
-            shoulderScale = Fold3DSPreferences.getShoulderScale(ctx),
-            controlsScale = Fold3DSPreferences.getControlsScale(ctx),
-            showCStick = Fold3DSPreferences.isShowCStick(ctx),
-            showZlZr = Fold3DSPreferences.isShowZlZr(ctx)
-        )
+        val existing = binding.fold3dsShellView.geometry
+        val g = if (existing != null &&
+            existing.viewWidth == width &&
+            existing.viewHeight == height
+        ) {
+            existing
+        } else {
+            val hideControls = binding.fold3dsShellView.isExternalGamepadActive() &&
+                Fold3DSPreferences.isAutoHideControlsForGamepad(ctx)
+            Fold3DSGeometry.compute(
+                viewWidth = width,
+                viewHeight = height,
+                density = resources.displayMetrics.density,
+                foldBounds = currentFoldBounds,
+                isHorizontalFold = currentFoldHorizontal,
+                isHalfOpened = currentFoldHalfOpened,
+                isFoldSeparating = currentFoldSeparating,
+                shoulderScale = Fold3DSPreferences.getShoulderScale(ctx),
+                controlsScale = Fold3DSPreferences.getControlsScale(ctx),
+                showCStick = Fold3DSPreferences.isShowCStick(ctx),
+                showZlZr = Fold3DSPreferences.isShowZlZr(ctx),
+                hingeOffsetPct = Fold3DSPreferences.getHingeOffsetPercent(ctx),
+                shoulderOffsetPct = Fold3DSPreferences.getShoulderOffsetPercent(ctx),
+                hideVirtualControls = hideControls
+            )
+        }
         val isPortrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         g.applyToEmulatorSettings(isPortrait)
     }

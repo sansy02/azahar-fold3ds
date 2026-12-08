@@ -15,11 +15,17 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.Toast
 import androidx.core.content.edit
 import androidx.fragment.app.Fragment
@@ -63,9 +69,9 @@ import org.citra.citra_emu.viewmodel.SystemFilesViewModel
 /**
  * The ONE unified, crash-proof Nintendo 3DS OS frontend for Samsung Galaxy Z Fold7 & foldables.
  *
- * Designed to look and feel like a native Chinese Nintendo 3DS HOME Menu with all Azahar RF,
- * NUS official system files, GPU driver, CIA installer, and hardware shell features cleanly
- * integrated inside a single dual-screen system — zero auto-boot crash loops, zero redundant menus.
+ * Features procedural 3DS sound effects, 6 HOME themes + custom album wallpaper, star-pinned
+ * favorites, recent/title sorting, instant software search, per-game 1x~6x resolution,
+ * 1~4 row grid zoom, DisplayCutout & FoldingFeature posture awareness, and external gamepad mode.
  */
 class Fold3DSHomeFragment : Fragment() {
     private var _binding: FragmentFold3dsHomeBinding? = null
@@ -114,6 +120,7 @@ class Fold3DSHomeFragment : Fragment() {
             return
         }
 
+        Fold3DSSoundEffects.ensureInitialized(ctx)
         currentGridRows = Fold3DSPreferences.getGridRows(ctx)
 
         setupRecyclerGrid()
@@ -146,8 +153,10 @@ class Fold3DSHomeFragment : Fragment() {
                                 .filterIsInstance<FoldingFeature>()
                                 .firstOrNull()
                             binding.fold3dsHomeShell.updateFoldingFeature(
-                                feature?.bounds,
-                                feature?.orientation == FoldingFeature.Orientation.HORIZONTAL
+                                bounds = feature?.bounds,
+                                horizontal = feature?.orientation == FoldingFeature.Orientation.HORIZONTAL,
+                                halfOpened = feature?.state == FoldingFeature.State.HALF_OPENED,
+                                separating = feature?.isSeparating == true
                             )
                         }
                 }
@@ -183,7 +192,6 @@ class Fold3DSHomeFragment : Fragment() {
         if (!Fold3DSPreferences.isFrontendEnabled(ctx)) {
             return
         }
-        // Safe one-time setup: 4x default internal resolution + Simplified Chinese system defaults
         Fold3DSHomeMenuHelper.ensureFirstLaunch4xAndChineseDefaults(ctx)
 
         (activity as? MainActivity)?.setFold3DSImmersiveMode(true)
@@ -232,13 +240,23 @@ class Fold3DSHomeFragment : Fragment() {
                     NativeLibrary.ButtonType.DPAD_DOWN -> moveGridSelection(dRow = 1, dCol = 0)
                     NativeLibrary.ButtonType.DPAD_LEFT -> moveGridSelection(dRow = 0, dCol = -1)
                     NativeLibrary.ButtonType.DPAD_RIGHT -> moveGridSelection(dRow = 0, dCol = 1)
-                    NativeLibrary.ButtonType.BUTTON_A -> activateSelectedItem()
-                    NativeLibrary.ButtonType.BUTTON_Y -> openOptionsForSelectedItem()
+                    NativeLibrary.ButtonType.BUTTON_A -> {
+                        Fold3DSSoundEffects.playConfirmLaunch(requireContext())
+                        activateSelectedItem()
+                    }
+                    NativeLibrary.ButtonType.BUTTON_Y -> {
+                        Fold3DSSoundEffects.playCursorMove(requireContext())
+                        openOptionsForSelectedItem()
+                    }
                     NativeLibrary.ButtonType.BUTTON_X -> cycleGridZoom()
                     NativeLibrary.ButtonType.TRIGGER_L -> moveGridSelection(dRow = 0, dCol = -3)
                     NativeLibrary.ButtonType.TRIGGER_R -> moveGridSelection(dRow = 0, dCol = 3)
-                    NativeLibrary.ButtonType.BUTTON_SELECT -> openFold3DSSettings()
+                    NativeLibrary.ButtonType.BUTTON_SELECT -> {
+                        Fold3DSSoundEffects.playCursorMove(requireContext())
+                        openFold3DSSettings()
+                    }
                     NativeLibrary.ButtonType.BUTTON_START -> {
+                        Fold3DSSoundEffects.playConfirmLaunch(requireContext())
                         SettingsActivity.launch(
                             requireContext(),
                             SettingsFile.FILE_NAME_CONFIG,
@@ -263,6 +281,7 @@ class Fold3DSHomeFragment : Fragment() {
             }
 
             override fun onHomeButtonPressed() {
+                Fold3DSSoundEffects.playHomeOpen(requireContext())
                 showConsoleQuickMenu()
             }
         }
@@ -288,7 +307,6 @@ class Fold3DSHomeFragment : Fragment() {
         }
         binding.bottomScreenContainer.layoutParams = botParams
 
-        // Scale icon tiles smoothly to fit 1~4 rows cleanly inside the bottom screen
         val dp = g.density
         val reservedBarsPx = ((31f + 22f + 30f + 8f) * dp).roundToInt()
         val availGridH = (botH - reservedBarsPx).coerceAtLeast(96)
@@ -315,17 +333,22 @@ class Fold3DSHomeFragment : Fragment() {
     private fun setupRecyclerGrid() {
         adapter = Fold3DSHomeAdapter(
             onTileClick = { position, item ->
+                val ctx = requireContext()
                 if (position == adapter.selectedPosition) {
                     binding.fold3dsHomeShell.haptics.playUiConfirm()
+                    Fold3DSSoundEffects.playConfirmLaunch(ctx)
                     activateItem(item)
                 } else {
                     binding.fold3dsHomeShell.haptics.playUiTick()
+                    Fold3DSSoundEffects.playCursorMove(ctx)
                     adapter.setSelectedIndex(position)
                     updateTopBannerForSelectedItem()
                 }
             },
             onTileLongClick = { position, item ->
+                val ctx = requireContext()
                 binding.fold3dsHomeShell.haptics.playButtonDown()
+                Fold3DSSoundEffects.playCursorMove(ctx)
                 adapter.setSelectedIndex(position)
                 updateTopBannerForSelectedItem()
                 openOptionsForItem(item)
@@ -343,30 +366,43 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun setupBottomScreenControls() {
+        // Tap software count badge on top screen for instant game search!
+        binding.textTopGameCount.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(requireContext())
+            showGameSearchDialog()
+        }
+
         binding.btn3dsHomeSettings.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(requireContext())
             openFold3DSSettings()
         }
         binding.btn3dsAppletFolders.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
         }
         binding.btn3dsAppletCia.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             launchApplet(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
         }
         binding.btn3dsAppletNus.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             openSystemFilesApplet()
         }
         binding.btn3dsAppletDriver.visibility =
             if (GpuDriverHelper.supportsCustomDriverLoading()) View.VISIBLE else View.GONE
         binding.btn3dsAppletDriver.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             launchApplet(Fold3DSHomeItem.AppletKind.GPU_DRIVER)
         }
         binding.btn3dsAppletRf.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             launchApplet(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS)
         }
 
@@ -375,10 +411,12 @@ class Fold3DSHomeFragment : Fragment() {
 
         binding.buttonTileOptions.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(requireContext())
             openOptionsForSelectedItem()
         }
         binding.buttonTileLaunch.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiConfirm()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             activateSelectedItem()
         }
     }
@@ -386,9 +424,11 @@ class Fold3DSHomeFragment : Fragment() {
     private fun adjustGridZoom(deltaRows: Int) {
         val next = (currentGridRows + deltaRows).coerceIn(1, 4)
         if (next == currentGridRows) return
+        val zoomedIn = next < currentGridRows
         currentGridRows = next
         Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
         binding.fold3dsHomeShell.haptics.playUiTick()
+        Fold3DSSoundEffects.playZoomStep(requireContext(), zoomedIn)
         gridLayoutManager.spanCount = currentGridRows
         binding.fold3dsHomeShell.geometry?.let { syncScreenContainersToGeometry(it) }
         rebuildHomeTiles()
@@ -401,9 +441,11 @@ class Fold3DSHomeFragment : Fragment() {
             3 -> 4
             else -> 1
         }
+        val zoomedIn = next < currentGridRows
         currentGridRows = next
         Fold3DSPreferences.setGridRows(requireContext(), currentGridRows)
         binding.fold3dsHomeShell.haptics.playUiTick()
+        Fold3DSSoundEffects.playZoomStep(requireContext(), zoomedIn)
         gridLayoutManager.spanCount = currentGridRows
         binding.fold3dsHomeShell.geometry?.let { syncScreenContainersToGeometry(it) }
         rebuildHomeTiles()
@@ -429,35 +471,56 @@ class Fold3DSHomeFragment : Fragment() {
         val nextIndex = (targetCol * rows + targetRow).coerceIn(0, total - 1)
         if (adapter.setSelectedIndex(nextIndex)) {
             binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(requireContext())
             binding.homeGridRecycler.smoothScrollToPosition(nextIndex)
             updateTopBannerForSelectedItem()
         }
     }
 
+    private fun pinKeyFor(game: Game): String =
+        if (game.titleId != 0L) "tid:${game.titleId}" else "path:${game.path}"
+
     private fun rebuildHomeTiles() {
         if (_binding == null || !isAdded) return
+        val ctx = requireContext()
         val prevId = adapter.getSelectedItem()?.stableId
+        val pinnedKeys = Fold3DSPreferences.getPinnedGameKeys(ctx)
+        val sortMode = Fold3DSPreferences.getHomeSortMode(ctx)
+        val appPrefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
 
-        val regularGames = currentGames.filter { !it.isSystemTitle }
-        // Exclude raw HOME Menu system titles from the grid so there is only ONE unified 3DS OS
-        val systemApps = currentGames.filter {
-            it.isSystemTitle && !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId)
+        val comparator = Comparator<Game> { a, b ->
+            val aPin = pinnedKeys.contains(pinKeyFor(a))
+            val bPin = pinnedKeys.contains(pinKeyFor(b))
+            if (aPin != bPin) return@Comparator if (aPin) -1 else 1
+            if (sortMode == Fold3DSPreferences.SORT_RECENT) {
+                val aTime = appPrefs.getLong(a.keyLastPlayedTime, 0L)
+                val bTime = appPrefs.getLong(b.keyLastPlayedTime, 0L)
+                if (aTime != bTime) return@Comparator bTime.compareTo(aTime)
+            }
+            a.title.lowercase(Locale.getDefault()).compareTo(b.title.lowercase(Locale.getDefault()))
         }
 
-        // Clean, non-redundant native 3DS console software icons
+        val regularGames = currentGames
+            .filter { !it.isSystemTitle }
+            .sortedWith(comparator)
+
+        val systemApps = currentGames
+            .filter { it.isSystemTitle && !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId) }
+            .sortedWith(comparator)
+
         val list = buildList {
-            // 1. User's 3DS games first (like cartridge + installed titles on a real 3DS!)
-            regularGames.forEach { add(Fold3DSHomeItem.GameTile(it)) }
-            // 2. Installed official 3DS system software (Mii Maker, Camera, Sound, etc.)
-            systemApps.forEach { add(Fold3DSHomeItem.GameTile(it)) }
-            // 3. Core built-in 3DS OS software icons (4 clean native icons; all tools also on top bar)
+            regularGames.forEach {
+                add(Fold3DSHomeItem.GameTile(it, isPinned = pinnedKeys.contains(pinKeyFor(it))))
+            }
+            systemApps.forEach {
+                add(Fold3DSHomeItem.GameTile(it, isPinned = pinnedKeys.contains(pinKeyFor(it))))
+            }
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS))
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS))
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES))
             add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS))
         }
 
-        // Pad trailing authentic Nintendo 3DS empty dashed slots to complete full columns
         val minCols = if (currentGridRows == 1) 4 else 5
         val minSlots = currentGridRows * minCols
         val padded = list.toMutableList()
@@ -496,8 +559,9 @@ class Fold3DSHomeFragment : Fragment() {
                 } else {
                     game.title
                 }
-                binding.textBannerTitle.text = displayTitle
-                binding.textFloatingTitlePill.text = displayTitle
+                val prefix = if (item.isPinned) "★ " else ""
+                binding.textBannerTitle.text = "$prefix$displayTitle"
+                binding.textFloatingTitlePill.text = "$prefix$displayTitle"
 
                 val parts = mutableListOf<String>()
                 if (game.company.isNotEmpty()) parts.add(game.company)
@@ -539,7 +603,7 @@ class Fold3DSHomeFragment : Fragment() {
         }
     }
 
-    // ==================== TILE ACTIVATION & OPTIONS ====================
+    // ==================== TILE ACTIVATION, SEARCH & OPTIONS ====================
 
     private fun activateSelectedItem() {
         val item = adapter.getSelectedItem() ?: return
@@ -677,9 +741,30 @@ class Fold3DSHomeFragment : Fragment() {
         val ctx = requireContext()
         val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
         val isInserted = prefs.getString("insertedCartridge", "") == game.path
+        val key = pinKeyFor(game)
+        val isPinned = Fold3DSPreferences.isGamePinned(ctx, key)
         val options = mutableListOf<Pair<String, () -> Unit>>()
 
-        options.add(getString(R.string.fold3ds_action_launch) to { launchGame(game) })
+        options.add(getString(R.string.fold3ds_action_launch) to {
+            Fold3DSSoundEffects.playConfirmLaunch(ctx)
+            launchGame(game)
+        })
+
+        val pinLabel = if (isPinned) {
+            getString(R.string.fold3ds_unpin_game)
+        } else {
+            getString(R.string.fold3ds_pin_game)
+        }
+        options.add(pinLabel to {
+            val nowPinned = Fold3DSPreferences.toggleGamePinned(ctx, key)
+            Fold3DSSoundEffects.playPinToggle(ctx)
+            rebuildHomeTiles()
+            Toast.makeText(
+                ctx,
+                if (nowPinned) R.string.fold3ds_pinned_toast else R.string.fold3ds_unpinned_toast,
+                Toast.LENGTH_SHORT
+            ).show()
+        })
 
         if (game.titleId != 0L) {
             val currentPerGame = Fold3DSHomeMenuHelper.getPerGameResolutionScale(game.titleId)
@@ -765,6 +850,7 @@ class Fold3DSHomeFragment : Fragment() {
             .setTitle(game.title)
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 Fold3DSHomeMenuHelper.setPerGameResolutionScale(game.titleId, which)
+                Fold3DSSoundEffects.playCursorMove(ctx)
                 updateTopBannerForSelectedItem()
                 dialog.dismiss()
             }
@@ -772,9 +858,104 @@ class Fold3DSHomeFragment : Fragment() {
             .show()
     }
 
+    private fun showGameSearchDialog() {
+        val ctx = requireContext()
+        val searchable = currentGames.filter { !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId) }
+        if (searchable.isEmpty()) {
+            Toast.makeText(ctx, R.string.fold3ds_picker_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val dp = resources.displayMetrics.density
+        val pad = (16f * dp).roundToInt()
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, (10f * dp).roundToInt(), pad, 0)
+        }
+        val input = EditText(ctx).apply {
+            hint = getString(R.string.fold3ds_search_hint)
+            isSingleLine = true
+        }
+        val listView = ListView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (260f * dp).roundToInt()
+            )
+        }
+        container.addView(input)
+        container.addView(listView)
+
+        var filtered: List<Game> = searchable
+        val listAdapter = ArrayAdapter(
+            ctx,
+            android.R.layout.simple_list_item_1,
+            filtered.map { it.title }.toMutableList()
+        )
+        listView.adapter = listAdapter
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString()?.trim()?.lowercase(Locale.getDefault()) ?: ""
+                filtered = if (q.isEmpty()) {
+                    searchable
+                } else {
+                    searchable.filter {
+                        it.title.lowercase(Locale.getDefault()).contains(q) ||
+                            it.company.lowercase(Locale.getDefault()).contains(q)
+                    }
+                }
+                listAdapter.clear()
+                listAdapter.addAll(filtered.map { it.title })
+                listAdapter.notifyDataSetChanged()
+            }
+        })
+
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_search_title)
+            .setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val picked = filtered.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            val targetStableId = "game:${picked.path}:${picked.titleId}"
+            for (i in 0 until adapter.itemCount) {
+                if (adapter.getItemAt(i)?.stableId == targetStableId) {
+                    adapter.setSelectedIndex(i)
+                    binding.homeGridRecycler.smoothScrollToPosition(i)
+                    updateTopBannerForSelectedItem()
+                    Fold3DSSoundEffects.playCursorMove(ctx)
+                    break
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showConsoleQuickMenu() {
         val ctx = requireContext()
+        val sortMode = Fold3DSPreferences.getHomeSortMode(ctx)
+        val sortToggleLabel = if (sortMode == Fold3DSPreferences.SORT_RECENT) {
+            getString(R.string.fold3ds_sort_switch_title)
+        } else {
+            getString(R.string.fold3ds_sort_switch_recent)
+        }
+
         val options = mutableListOf<Pair<String, () -> Unit>>(
+            getString(R.string.fold3ds_search_title) to { showGameSearchDialog() },
+            sortToggleLabel to {
+                val next = if (sortMode == Fold3DSPreferences.SORT_RECENT) {
+                    Fold3DSPreferences.SORT_TITLE
+                } else {
+                    Fold3DSPreferences.SORT_RECENT
+                }
+                Fold3DSPreferences.setHomeSortMode(ctx, next)
+                Fold3DSSoundEffects.playCursorMove(ctx)
+                rebuildHomeTiles()
+            },
             getString(R.string.fold3ds_settings_title) to { openFold3DSSettings() },
             getString(R.string.fold3ds_applet_azahar_settings) to {
                 SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
@@ -848,23 +1029,30 @@ class Fold3DSHomeFragment : Fragment() {
 
     private fun applySkinToScreens() {
         if (_binding == null || !isAdded) return
-        val skin = Fold3DSPreferences.getSkin(requireContext())
-        val isDark = skin == Fold3DSSkin.METALLIC_BLACK
+        val ctx = requireContext()
+        val skin = Fold3DSPreferences.getSkin(ctx)
+        val homeTheme = Fold3DSPreferences.getHomeTheme(ctx)
+        val isDark = homeTheme.resolveDark(skin)
 
         binding.topBackdropView.skin = skin
+        binding.topBackdropView.homeTheme = homeTheme
+        if (homeTheme == Fold3DSHomeTheme.CUSTOM_WALLPAPER) {
+            binding.topBackdropView.reloadCustomWallpaper()
+        }
+        binding.bottomBackdropView.homeTheme = homeTheme
         binding.bottomBackdropView.isDarkTheme = isDark
         binding.viewTopBattery.isDarkTheme = isDark
 
         if (isDark) {
             binding.textTopBrand.setTextColor(Color.parseColor("#6CE0FF"))
-            binding.textTopDriverBadge.setTextColor(Color.parseColor("#A5C2DE"))
-            binding.textTopGameCount.setTextColor(Color.parseColor("#A5C2DE"))
-            binding.textTopDate.setTextColor(Color.parseColor("#B5CBE0"))
-            binding.textTopBattery.setTextColor(Color.parseColor("#B5CBE0"))
-            binding.textTopClock.setTextColor(Color.parseColor("#E6F2FF"))
-            binding.textBannerTitle.setTextColor(Color.parseColor("#F1F7FF"))
-            binding.textBannerSubtitle.setTextColor(Color.parseColor("#A4BCD4"))
-            binding.textTopHints.setTextColor(Color.parseColor("#8FAAC6"))
+            binding.textTopDriverBadge.setTextColor(Color.parseColor("#B8D4EE"))
+            binding.textTopGameCount.setTextColor(Color.parseColor("#B8D4EE"))
+            binding.textTopDate.setTextColor(Color.parseColor("#C2D8EC"))
+            binding.textTopBattery.setTextColor(Color.parseColor("#C2D8EC"))
+            binding.textTopClock.setTextColor(Color.parseColor("#EEF6FF"))
+            binding.textBannerTitle.setTextColor(Color.parseColor("#FFFFFF"))
+            binding.textBannerSubtitle.setTextColor(Color.parseColor("#C0D4E8"))
+            binding.textTopHints.setTextColor(Color.parseColor("#A5BED8"))
             binding.textFloatingTitlePill.setBackgroundResource(R.drawable.bg_3ds_floating_title_dark)
             binding.textFloatingTitlePill.setTextColor(Color.parseColor("#E6F2FF"))
         } else {

@@ -109,6 +109,8 @@ class Fold3DSHomeAdapter(
 
             val ctx = binding.root.context
             bindTileVisuals(ctx, item, binding.imageTileIcon, binding.tileCard, binding.textTileBadge)
+            binding.textTilePin.visibility =
+                if (item is Fold3DSHomeItem.GameTile && item.isPinned) View.VISIBLE else View.GONE
 
             binding.root.setOnClickListener {
                 val pos = bindingAdapterPosition

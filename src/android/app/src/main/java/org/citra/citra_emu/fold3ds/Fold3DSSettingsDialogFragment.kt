@@ -5,29 +5,58 @@
 package org.citra.citra_emu.fold3ds
 
 import android.app.Dialog
+import android.content.Context
 import android.content.DialogInterface
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.io.FileOutputStream
+import kotlin.math.max
 import kotlin.math.roundToInt
 import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.DialogFold3dsSettingsBinding
 
 /**
  * Interactive settings dialog for customizing the Azahar Fold 3DS console shell finish,
- * orientation mode, upper L/R trigger sizing, and Z Fold7 linear-motor haptic feel.
+ * 3DS HOME themes & custom album wallpaper, sound effects, external gamepad mode,
+ * hinge/shoulder fine-tuning, and Z Fold7 linear-motor haptic feel.
  */
 class Fold3DSSettingsDialogFragment : DialogFragment() {
 
     var onSettingsChanged: (() -> Unit)? = null
     var onDialogClosed: (() -> Unit)? = null
 
+    private var activeBinding: DialogFold3dsSettingsBinding? = null
+
+    private val pickWallpaperLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        val ctx = context ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        if (savePickedWallpaper(ctx, uri)) {
+            Fold3DSPreferences.setHomeTheme(ctx, Fold3DSHomeTheme.CUSTOM_WALLPAPER)
+            activeBinding?.chipGroupHomeTheme?.check(R.id.chip_theme_wallpaper)
+            Fold3DSSoundEffects.playPinToggle(ctx)
+            Toast.makeText(ctx, R.string.fold3ds_wallpaper_saved_toast, Toast.LENGTH_SHORT).show()
+            onSettingsChanged?.invoke()
+        } else {
+            Toast.makeText(ctx, R.string.fold3ds_wallpaper_failed_toast, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val ctx = requireContext()
         val binding = DialogFold3dsSettingsBinding.inflate(layoutInflater)
+        activeBinding = binding
         val haptics = Fold3DSHaptics(ctx)
 
-        // Initial values
+        // Shell finish
         val initialSkin = Fold3DSPreferences.getSkin(ctx)
         binding.chipGroupSkin.check(
             when (initialSkin) {
@@ -38,8 +67,23 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             }
         )
 
+        // 3DS HOME theme & custom wallpaper
+        binding.chipGroupHomeTheme.check(
+            when (Fold3DSPreferences.getHomeTheme(ctx)) {
+                Fold3DSHomeTheme.SKY_PEARL -> R.id.chip_theme_sky
+                Fold3DSHomeTheme.BASIC_BLACK -> R.id.chip_theme_black
+                Fold3DSHomeTheme.SAKURA_PINK -> R.id.chip_theme_sakura
+                Fold3DSHomeTheme.MINT_LEAF -> R.id.chip_theme_mint
+                Fold3DSHomeTheme.CUSTOM_WALLPAPER -> R.id.chip_theme_wallpaper
+                Fold3DSHomeTheme.AUTO -> R.id.chip_theme_auto
+            }
+        )
+
         binding.switchShellEnabled.isChecked = Fold3DSPreferences.isShellEnabled(ctx)
         binding.switchFrontendEnabled.isChecked = Fold3DSPreferences.isFrontendEnabled(ctx)
+        binding.switchSoundEffects.isChecked = Fold3DSPreferences.isSoundEffectsEnabled(ctx)
+        binding.switchAutoHideGamepad.isChecked =
+            Fold3DSPreferences.isAutoHideControlsForGamepad(ctx)
 
         binding.chipGroupHomeRes.check(
             when (Fold3DSPreferences.getHomeMenuResolutionScale(ctx)) {
@@ -68,10 +112,22 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             return (from + steps * step).coerceIn(from, to)
         }
 
+        fun formatSignedPct(pct: Int): String = if (pct > 0) "+$pct%" else "$pct%"
+
         val shoulderPct = snapStep(Fold3DSPreferences.getShoulderScale(ctx) * 100f, 75f, 135f, 5f)
         binding.sliderShoulderScale.value = shoulderPct
         binding.textShoulderScale.text =
             getString(R.string.fold3ds_settings_shoulder_scale, shoulderPct.toInt())
+
+        val shoulderOffset = Fold3DSPreferences.getShoulderOffsetPercent(ctx)
+        binding.sliderShoulderOffset.value = shoulderOffset.toFloat()
+        binding.textShoulderOffset.text =
+            getString(R.string.fold3ds_settings_shoulder_offset, formatSignedPct(shoulderOffset))
+
+        val hingeOffset = Fold3DSPreferences.getHingeOffsetPercent(ctx)
+        binding.sliderHingeOffset.value = hingeOffset.toFloat()
+        binding.textHingeOffset.text =
+            getString(R.string.fold3ds_settings_hinge_offset, formatSignedPct(hingeOffset))
 
         val controlsPct = snapStep(Fold3DSPreferences.getControlsScale(ctx) * 100f, 80f, 120f, 5f)
         binding.sliderControlsScale.value = controlsPct
@@ -95,7 +151,8 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
         }
         updateHapticEnabledUi(hapticEnabled)
 
-        // Live listeners
+        // ==================== LIVE LISTENERS ====================
+
         binding.chipGroupSkin.setOnCheckedStateChangeListener { _, checkedIds ->
             val selected = when (checkedIds.firstOrNull()) {
                 R.id.chip_skin_metallic_black -> Fold3DSSkin.METALLIC_BLACK
@@ -105,6 +162,36 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             }
             Fold3DSPreferences.setSkin(ctx, selected)
             haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(ctx)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.buttonPickWallpaper.setOnClickListener {
+            haptics.playUiTick()
+            pickWallpaperLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+
+        binding.chipGroupHomeTheme.setOnCheckedStateChangeListener { _, checkedIds ->
+            val selected = when (checkedIds.firstOrNull()) {
+                R.id.chip_theme_sky -> Fold3DSHomeTheme.SKY_PEARL
+                R.id.chip_theme_black -> Fold3DSHomeTheme.BASIC_BLACK
+                R.id.chip_theme_sakura -> Fold3DSHomeTheme.SAKURA_PINK
+                R.id.chip_theme_mint -> Fold3DSHomeTheme.MINT_LEAF
+                R.id.chip_theme_wallpaper -> Fold3DSHomeTheme.CUSTOM_WALLPAPER
+                else -> Fold3DSHomeTheme.AUTO
+            }
+            if (selected == Fold3DSHomeTheme.CUSTOM_WALLPAPER &&
+                !Fold3DSHomeTheme.hasWallpaper(ctx)
+            ) {
+                pickWallpaperLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+            Fold3DSPreferences.setHomeTheme(ctx, selected)
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(ctx)
             onSettingsChanged?.invoke()
         }
 
@@ -115,6 +202,19 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
 
         binding.switchFrontendEnabled.setOnCheckedChangeListener { _, isChecked ->
             Fold3DSPreferences.setFrontendEnabled(ctx, isChecked)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.switchSoundEffects.setOnCheckedChangeListener { _, isChecked ->
+            Fold3DSPreferences.setSoundEffectsEnabled(ctx, isChecked)
+            if (isChecked) {
+                Fold3DSSoundEffects.playConfirmLaunch(ctx)
+            }
+            onSettingsChanged?.invoke()
+        }
+
+        binding.switchAutoHideGamepad.setOnCheckedChangeListener { _, isChecked ->
+            Fold3DSPreferences.setAutoHideControlsForGamepad(ctx, isChecked)
             onSettingsChanged?.invoke()
         }
 
@@ -133,6 +233,7 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
                 Fold3DSHomeMenuHelper.writeHomeMenuResolutionOverride(menu.titleId, scale)
             }
             haptics.playUiTick()
+            Fold3DSSoundEffects.playCursorMove(ctx)
             onSettingsChanged?.invoke()
         }
 
@@ -161,6 +262,22 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             binding.textShoulderScale.text =
                 getString(R.string.fold3ds_settings_shoulder_scale, value.toInt())
             Fold3DSPreferences.setShoulderScale(ctx, value / 100f)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.sliderShoulderOffset.addOnChangeListener { _, value, _ ->
+            val v = value.roundToInt()
+            binding.textShoulderOffset.text =
+                getString(R.string.fold3ds_settings_shoulder_offset, formatSignedPct(v))
+            Fold3DSPreferences.setShoulderOffsetPercent(ctx, v)
+            onSettingsChanged?.invoke()
+        }
+
+        binding.sliderHingeOffset.addOnChangeListener { _, value, _ ->
+            val v = value.roundToInt()
+            binding.textHingeOffset.text =
+                getString(R.string.fold3ds_settings_hinge_offset, formatSignedPct(v))
+            Fold3DSPreferences.setHingeOffsetPercent(ctx, v)
             onSettingsChanged?.invoke()
         }
 
@@ -209,6 +326,39 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             .setView(binding.root)
             .setPositiveButton(R.string.emulation_done, null)
             .create()
+    }
+
+    private fun savePickedWallpaper(context: Context, uri: Uri): Boolean {
+        return try {
+            val resolver = context.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+
+            var sample = 1
+            val maxDim = max(bounds.outWidth, bounds.outHeight)
+            while (maxDim / sample > 1440) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return false
+
+            val outFile = Fold3DSHomeTheme.wallpaperFile(context)
+            FileOutputStream(outFile).use { fos ->
+                decoded.compress(Bitmap.CompressFormat.JPEG, 88, fos)
+            }
+            decoded.recycle()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    override fun onDestroyView() {
+        activeBinding = null
+        super.onDestroyView()
     }
 
     override fun onDismiss(dialog: DialogInterface) {
