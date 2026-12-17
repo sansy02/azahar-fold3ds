@@ -52,7 +52,9 @@ import androidx.navigation.fragment.navArgs
 import androidx.preference.PreferenceManager
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.view.PixelCopy
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.slider.Slider
@@ -80,9 +82,16 @@ import org.citra.citra_emu.features.settings.model.GraphicsAPI
 import org.citra.citra_emu.features.settings.model.IntSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
+import org.citra.citra_emu.fold3ds.Fold3DSActivityLogDialogFragment
+import org.citra.citra_emu.fold3ds.Fold3DSActivityLogStore
 import org.citra.citra_emu.fold3ds.Fold3DSBottomOverlayController
+import org.citra.citra_emu.fold3ds.Fold3DSBrowserDialogFragment
+import org.citra.citra_emu.fold3ds.Fold3DSFriendsDialogFragment
+import org.citra.citra_emu.fold3ds.Fold3DSGameNotesDialogFragment
 import org.citra.citra_emu.fold3ds.Fold3DSGeometry
 import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
+import org.citra.citra_emu.fold3ds.Fold3DSLiveGameSnapshot
+import org.citra.citra_emu.fold3ds.Fold3DSNotificationsDialogFragment
 import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.fold3ds.Fold3DSSettingsDialogFragment
 import org.citra.citra_emu.fold3ds.Fold3DSShellView
@@ -539,6 +548,12 @@ class EmulationFragment :
                         if (started) {
                             ViewUtils.hideView(binding.loadingIndicator)
                             updateFold3DSShellVisibility()
+                            Fold3DSActivityLogStore.onGameSessionStart(
+                                requireContext(),
+                                game.titleId,
+                                game.title,
+                                game.path
+                            )
                             binding.inGameMenu.menu.findItem(R.id.menu_emulation_savestates)
                                 .setVisible(NativeLibrary.getSavestateInfo() != null)
                             binding.inGameMenu.menu.findItem(
@@ -577,6 +592,12 @@ class EmulationFragment :
         if (!::emulationState.isInitialized) return
         if (NativeLibrary.isRunning()) {
             emulationState.unpause()
+            Fold3DSActivityLogStore.onGameSessionStart(
+                requireContext(),
+                game.titleId,
+                game.title,
+                game.path
+            )
 
             // If the overlay is enabled, we need to update the position if changed
             val position = activeSettings.get(IntSetting.PERFORMANCE_OVERLAY_POSITION)
@@ -604,6 +625,7 @@ class EmulationFragment :
         _binding?.fold3dsShellView?.releaseAllInputs()
         if (NativeLibrary.isRunning()) {
             emulationState.pause()
+            Fold3DSActivityLogStore.onGameSessionPauseOrStop(requireContext(), clearActive = false)
         }
         super.onPause()
     }
@@ -613,6 +635,10 @@ class EmulationFragment :
         perfStatsUpdater = null
         hitchOverlayUpdater?.let { perfStatsUpdateHandler.removeCallbacks(it) }
         hitchOverlayUpdater = null
+        context?.let {
+            Fold3DSActivityLogStore.onGameSessionPauseOrStop(it, clearActive = true)
+        }
+        Fold3DSLiveGameSnapshot.clear()
         super.onDestroyView()
     }
 
@@ -1977,7 +2003,38 @@ class EmulationFragment :
                 override fun onCloseGameToHome() {
                     binding.fold3dsShellView.passThroughScreens = false
                     overlayPausedEmulation = false
+                    Fold3DSActivityLogStore.onGameSessionPauseOrStop(requireContext(), clearActive = true)
+                    Fold3DSLiveGameSnapshot.clear()
                     EmulationLifecycleUtil.closeGame()
+                }
+
+                override fun onOpenGameNotes() {
+                    openInGameNotesWithLiveSnapshot()
+                }
+
+                override fun onOpenFriends() {
+                    Fold3DSFriendsDialogFragment()
+                        .show(parentFragmentManager, Fold3DSFriendsDialogFragment.TAG)
+                }
+
+                override fun onOpenNotifications() {
+                    val dlg = Fold3DSNotificationsDialogFragment().apply {
+                        onUnreadChangedCallback = {
+                            bottomOverlayController?.refreshUnreadNoticeDot()
+                        }
+                    }
+                    dlg.show(parentFragmentManager, Fold3DSNotificationsDialogFragment.TAG)
+                }
+
+                override fun onOpenBrowser() {
+                    Fold3DSBrowserDialogFragment()
+                        .show(parentFragmentManager, Fold3DSBrowserDialogFragment.TAG)
+                }
+
+                override fun onOpenActivityLog() {
+                    Fold3DSActivityLogStore.onGameSessionPauseOrStop(requireContext(), clearActive = false)
+                    Fold3DSActivityLogDialogFragment()
+                        .show(parentFragmentManager, Fold3DSActivityLogDialogFragment.TAG)
                 }
             }
         )
@@ -2193,6 +2250,79 @@ class EmulationFragment :
             }
         }
         dialog.show(parentFragmentManager, Fold3DSSettingsDialogFragment.TAG)
+    }
+
+    private fun openInGameNotesWithLiveSnapshot() {
+        val surfaceView = binding.surfaceEmulation
+        val title = game.title.ifBlank { getString(R.string.app_name) }
+        val openDialog = {
+            if (isAdded) {
+                Fold3DSGameNotesDialogFragment.newInstance()
+                    .show(parentFragmentManager, Fold3DSGameNotesDialogFragment.TAG)
+            }
+        }
+        val sw = surfaceView.width
+        val sh = surfaceView.height
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            sw <= 0 || sh <= 0 || !surfaceView.holder.surface.isValid
+        ) {
+            Fold3DSLiveGameSnapshot.set(title, null, null)
+            openDialog()
+            return
+        }
+
+        val fullBmp = try {
+            Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
+        } catch (_: Throwable) {
+            Fold3DSLiveGameSnapshot.set(title, null, null)
+            openDialog()
+            return
+        }
+
+        try {
+            val geom = binding.fold3dsShellView.geometry
+            PixelCopy.request(
+                surfaceView,
+                fullBmp,
+                { copyResult ->
+                    if (copyResult == PixelCopy.SUCCESS && !fullBmp.isRecycled) {
+                        val topBmp = cropRectSafely(fullBmp, geom?.topScreenRect)
+                        val botBmp = cropRectSafely(fullBmp, geom?.bottomScreenRect)
+                        if (topBmp == null && botBmp == null) {
+                            Fold3DSLiveGameSnapshot.set(title, fullBmp, null)
+                        } else {
+                            Fold3DSLiveGameSnapshot.set(title, topBmp, botBmp)
+                            fullBmp.recycle()
+                        }
+                    } else {
+                        if (!fullBmp.isRecycled) fullBmp.recycle()
+                        Fold3DSLiveGameSnapshot.set(title, null, null)
+                    }
+                    openDialog()
+                },
+                Handler(Looper.getMainLooper())
+            )
+        } catch (_: Throwable) {
+            if (!fullBmp.isRecycled) fullBmp.recycle()
+            Fold3DSLiveGameSnapshot.set(title, null, null)
+            openDialog()
+        }
+    }
+
+    private fun cropRectSafely(src: Bitmap, rect: android.graphics.RectF?): Bitmap? {
+        if (rect == null || src.isRecycled) return null
+        val left = rect.left.roundToInt().coerceIn(0, src.width - 1)
+        val top = rect.top.roundToInt().coerceIn(0, src.height - 1)
+        val right = rect.right.roundToInt().coerceIn(left + 1, src.width)
+        val bottom = rect.bottom.roundToInt().coerceIn(top + 1, src.height)
+        val w = right - left
+        val h = bottom - top
+        if (w < 8 || h < 8) return null
+        return try {
+            Bitmap.createBitmap(src, left, top, w, h)
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     private class EmulationState(private val gamePath: String) {

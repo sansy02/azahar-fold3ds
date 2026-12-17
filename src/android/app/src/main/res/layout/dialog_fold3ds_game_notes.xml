@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#FFFBEB"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Authentic Nintendo 3DS Yellow Game Notes Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/text_notes_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/fold3ds_notes_title"
+            android:textColor="#92400E"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_notes_prev_page"
+            android:layout_width="32dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="◀"
+            android:textColor="#92400E"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_notes_page_picker"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginHorizontal="6dp"
+            android:background="@drawable/bg_fold3ds_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:textColor="#78350F"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            tools:text="第 1 / 16 页" />
+
+        <TextView
+            android:id="@+id/btn_notes_next_page"
+            android:layout_width="32dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="#92400E"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_notes_close"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="✕"
+            android:textColor="#475569"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Live Paused-Game Screenshot Comparison Strip (Authentic 3DS Multitasking!) -->
+    <LinearLayout
+        android:id="@+id/notes_ref_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/text_notes_linked_game"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#78350F"
+            android:textSize="11sp"
+            tools:text="🎮 对照画面：精灵宝可梦 究极之日" />
+
+        <TextView
+            android:id="@+id/btn_ref_none"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="@string/fold3ds_notes_ref_none"
+            android:textColor="#475569"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_ref_top"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="@string/fold3ds_notes_ref_top"
+            android:textColor="#0284C7"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_ref_bottom"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="@string/fold3ds_notes_ref_bottom"
+            android:textColor="#0284C7"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_ref_pin_save"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:background="@drawable/bg_fold3ds_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="@string/fold3ds_notes_pin_snapshot"
+            android:textColor="#B45309"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:visibility="visible" />
+    </LinearLayout>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_notes_ref_preview"
+        android:layout_width="match_parent"
+        android:layout_height="150dp"
+        android:layout_marginBottom="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="#0F172A"
+        app:cardCornerRadius="10dp"
+        app:cardElevation="2dp"
+        app:strokeColor="#F59E0B"
+        app:strokeWidth="1.5dp"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/image_notes_ref_preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Ruled Nintendo 3DS Notepad Drawing Surface -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_notes_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        app:cardBackgroundColor="#FFFDF5"
+        app:cardCornerRadius="10dp"
+        app:cardElevation="3dp"
+        app:strokeColor="#F59E0B"
+        app:strokeWidth="1.5dp">
+
+        <org.citra.citra_emu.fold3ds.Fold3DSNoteCanvasView
+            android:id="@+id/view_note_canvas"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Authentic 3DS Pen Palette + Eraser + Brush Size + Actions -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btn_pen_black"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="●"
+            android:textColor="#1E293B"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/btn_pen_red"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="●"
+            android:textColor="#DC2626"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/btn_pen_blue"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="●"
+            android:textColor="#2563EB"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/btn_pen_eraser"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="9dp"
+            android:text="@string/fold3ds_notes_eraser"
+            android:textColor="#334155"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_pen_size"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="9dp"
+            android:text="@string/fold3ds_notes_size_med"
+            android:textColor="#334155"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/btn_notes_undo"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="9dp"
+            android:text="@string/fold3ds_notes_undo"
+            android:textColor="#334155"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_notes_clear"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_3ds_top_applet_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="9dp"
+            android:text="@string/fold3ds_notes_clear"
+            android:textColor="#DC2626"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_notes_export"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_3ds_bottom_bar_btn_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="@string/fold3ds_notes_export"
+            android:textColor="#FFFFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</LinearLayout>

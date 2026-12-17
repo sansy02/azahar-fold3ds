@@ -87,6 +87,11 @@ object Fold3DSScreenshotHelper {
         return combined
     }
 
+    fun saveBitmapToGallery(context: Context, bmp: Bitmap, prefix: String = "3DS_NOTE"): Boolean {
+        val filename = "${prefix}_${stampFmt.format(Date())}.png"
+        return savePngToGallery(context, bmp, filename)
+    }
+
     private fun savePngToGallery(context: Context, bmp: Bitmap, filename: String): Boolean {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

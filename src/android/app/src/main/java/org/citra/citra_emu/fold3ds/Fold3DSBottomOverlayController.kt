@@ -45,6 +45,11 @@ class Fold3DSBottomOverlayController(
         fun onOpenAzaharSettings()
         fun onOpenFullDrawer()
         fun onCloseGameToHome()
+        fun onOpenGameNotes()
+        fun onOpenFriends()
+        fun onOpenNotifications()
+        fun onOpenBrowser()
+        fun onOpenActivityLog()
     }
 
     private data class ToolEntry(
@@ -102,6 +107,33 @@ class Fold3DSBottomOverlayController(
             callbacks.onCloseGameToHome()
         }
 
+        // Authentic 3DS in-game multitasking top 5 applets (keeps game safely paused!)
+        binding.overlayAppletNotes.setOnClickListener {
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenGameNotes()
+        }
+        binding.overlayAppletFriends.setOnClickListener {
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenFriends()
+        }
+        binding.overlayAppletNotices.setOnClickListener {
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenNotifications()
+        }
+        binding.overlayAppletBrowser.setOnClickListener {
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenBrowser()
+        }
+        binding.overlayAppletActivity.setOnClickListener {
+            haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenActivityLog()
+        }
+
         applySkin()
     }
 
@@ -143,6 +175,7 @@ class Fold3DSBottomOverlayController(
 
         applySkin()
         refreshTools()
+        refreshUnreadNoticeDot()
 
         if (!isShowing) {
             isShowing = true
@@ -212,6 +245,11 @@ class Fold3DSBottomOverlayController(
         haptics.playUiTick()
         Fold3DSSoundEffects.playCursorMove(context)
         callbacks.onResolutionChanged(next)
+    }
+
+    fun refreshUnreadNoticeDot() {
+        val unread = Fold3DSNotificationsStore.getUnreadCount(context)
+        binding.overlayNoticeUnreadDot.visibility = if (unread > 0) View.VISIBLE else View.GONE
     }
 
     private fun refreshTools() {

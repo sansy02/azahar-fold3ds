@@ -147,6 +147,18 @@ object Fold3DSPedometer {
             putInt(KEY_TODAY_COINS_EARNED, alreadyEarned + deltaCoins)
             putInt(KEY_LOCAL_PLAY_COINS, coins)
         }
+        Fold3DSActivityLogStore.recordDailySteps(context, todaySteps, alreadyEarned + deltaCoins)
+        if (deltaCoins > 0) {
+            val today = dayFormat.format(Date())
+            Fold3DSNotificationsStore.post(
+                context = context,
+                category = Fold3DSNotificationsStore.Category.PEDOMETER,
+                iconEmoji = "🪙",
+                title = context.getString(org.citra.citra_emu.R.string.fold3ds_notice_coins_title, deltaCoins),
+                body = context.getString(org.citra.citra_emu.R.string.fold3ds_notice_coins_body, todaySteps, coins),
+                dedupeKey = "coins_${today}_${alreadyEarned + deltaCoins}"
+            )
+        }
         onUpdatedCallback?.invoke(todaySteps, coins)
     }
 

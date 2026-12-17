@@ -2,6 +2,7 @@
 <!-- Authentic Nintendo 3DS In-Game HOME Pause Menu inside bottomScreenRect.
      Keeps the live game Top Screen visible above the hinge when pressing HOME. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fold3ds_bottom_overlay"
     android:layout_width="240dp"
@@ -96,6 +97,93 @@
                 android:textColor="#475569"
                 android:textSize="10sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Authentic Nintendo 3DS In-Game Multitasking Top 5 Applets Strip -->
+        <LinearLayout
+            android:id="@+id/overlay_multitask_bar"
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingTop="2dp">
+
+            <ImageButton
+                android:id="@+id/overlay_applet_notes"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="3dp"
+                android:background="@drawable/bg_3ds_top_applet_btn"
+                android:contentDescription="@string/fold3ds_notes_title"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_chat"
+                app:tint="#D97706" />
+
+            <ImageButton
+                android:id="@+id/overlay_applet_friends"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="3dp"
+                android:background="@drawable/bg_3ds_top_applet_btn"
+                android:contentDescription="@string/fold3ds_friends_title"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_multiplayer"
+                app:tint="#EA580C" />
+
+            <FrameLayout
+                android:layout_width="30dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="2dp">
+
+                <ImageButton
+                    android:id="@+id/overlay_applet_notices"
+                    android:layout_width="28dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_3ds_top_applet_btn"
+                    android:contentDescription="@string/fold3ds_notices_title"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_notification"
+                    app:tint="#059669" />
+
+                <View
+                    android:id="@+id/overlay_notice_unread_dot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="1dp"
+                    android:layout_marginEnd="1dp"
+                    android:background="@drawable/bg_fold3ds_spotpass_dot"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/overlay_applet_browser"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="3dp"
+                android:background="@drawable/bg_3ds_top_applet_btn"
+                android:contentDescription="@string/fold3ds_browser_title"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_website"
+                app:tint="#0284C7" />
+
+            <ImageButton
+                android:id="@+id/overlay_applet_activity"
+                android:layout_width="28dp"
+                android:layout_height="24dp"
+                android:layout_marginHorizontal="3dp"
+                android:background="@drawable/bg_3ds_top_applet_btn"
+                android:contentDescription="@string/fold3ds_activity_title"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_stats"
+                app:tint="#4F46E5" />
         </LinearLayout>
 
         <!-- Clean 3x2 Glossy Nintendo 3DS In-Game Tool Grid -->

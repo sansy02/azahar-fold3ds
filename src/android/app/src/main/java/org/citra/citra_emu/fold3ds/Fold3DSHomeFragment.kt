@@ -119,6 +119,7 @@ class Fold3DSHomeFragment : Fragment() {
 
     // Physics spin loop for mic-blow / top-screen swipe Easter egg
     private var bannerAnimator: ObjectAnimator? = null
+    private var noticeDotAnimator: ObjectAnimator? = null
     private var spinVelocity: Float = 0f
     private var spinAngle: Float = 0f
     private var isSpinPhysicsActive: Boolean = false
@@ -263,6 +264,14 @@ class Fold3DSHomeFragment : Fragment() {
                             systemFilesViewModel.setShouldRefresh(false)
                             gamesViewModel.setShouldSwapData(true)
                             rebuildHomeTiles()
+                            Fold3DSNotificationsStore.post(
+                                requireContext(),
+                                Fold3DSNotificationsStore.Category.SOFTWARE,
+                                "📥",
+                                getString(R.string.fold3ds_notice_sys_ready_title),
+                                getString(R.string.fold3ds_notice_sys_ready_body)
+                            )
+                            refreshUnreadNotificationDot()
                             Toast.makeText(
                                 requireContext(),
                                 R.string.fold3ds_sys_download_ready_toast,
@@ -298,6 +307,7 @@ class Fold3DSHomeFragment : Fragment() {
         applyWindowBrightness()
         updateDriverAndResolutionBadge()
         rebuildHomeTiles()
+        refreshUnreadNotificationDot()
 
         // Start hardware pedometer & synced Play Coins
         Fold3DSPedometer.start(ctx) { steps, coins ->
@@ -333,6 +343,8 @@ class Fold3DSHomeFragment : Fragment() {
     override fun onDestroyView() {
         bannerAnimator?.cancel()
         bannerAnimator = null
+        noticeDotAnimator?.cancel()
+        noticeDotAnimator = null
         spinHandler.removeCallbacks(spinFrameRunnable)
         statusHandler.removeCallbacks(clockUpdater)
         statusHandler.removeCallbacks(pillFlipUpdater)
@@ -411,7 +423,7 @@ class Fold3DSHomeFragment : Fragment() {
                     }
                     NativeLibrary.ButtonType.BUTTON_START -> {
                         Fold3DSSoundEffects.playConfirmLaunch(ctx)
-                        SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
+                        openSystemSettingsHub()
                     }
                 }
             }
@@ -585,34 +597,34 @@ class Fold3DSHomeFragment : Fragment() {
             showHomeMenuSettingsSheet()
         }
 
-        // Center 5 top-bar applet bubbles
-        binding.btn3dsAppletFolders.setOnClickListener {
+        // Center 5 Authentic 3DS Multitasking Applet Bubbles:
+        // Game Notes · Friend List / NetPlay · Notifications · Browser (Breakout) · Activity Log
+        binding.btn3dsAppletNotes.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
+            openGameNotesApplet()
         }
-        binding.btn3dsAppletCia.setOnClickListener {
+        binding.btn3dsAppletFriends.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            launchApplet(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
+            openFriendsApplet()
         }
-        binding.btn3dsAppletNus.setOnClickListener {
+        binding.btn3dsAppletNotices.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            openSystemFilesApplet()
+            openNotificationsApplet()
         }
-        binding.btn3dsAppletDriver.visibility =
-            if (GpuDriverHelper.supportsCustomDriverLoading()) View.VISIBLE else View.GONE
-        binding.btn3dsAppletDriver.setOnClickListener {
+        binding.btn3dsAppletBrowser.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            launchApplet(Fold3DSHomeItem.AppletKind.GPU_DRIVER)
+            openBrowserApplet()
         }
-        binding.btn3dsAppletRf.setOnClickListener {
+        binding.btn3dsAppletActivity.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            launchApplet(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS)
+            openActivityLogApplet()
         }
+        refreshUnreadNotificationDot()
 
         // Top-right 1~6 row zoom pair
         binding.btn3dsZoomOut.setOnClickListener { adjustGridZoom(deltaRows = 1) }
@@ -875,12 +887,13 @@ class Fold3DSHomeFragment : Fragment() {
                 }
             }
 
-            // Core 4 native console software applets
+            // Core native console software applets (System Settings 5-Panel Hub + Data/Shell tools)
             val coreApplets = listOf(
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS),
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS),
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
+                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS),
+                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
             )
             for (a in coreApplets) {
                 itemPool[a.stableId] = a
@@ -1142,8 +1155,17 @@ class Fold3DSHomeFragment : Fragment() {
 
         val finishUnwrap = {
             Fold3DSDesktopState.markGiftUnwrapped(ctx, item.stableId)
+            Fold3DSNotificationsStore.post(
+                ctx,
+                Fold3DSNotificationsStore.Category.SOFTWARE,
+                "🎁",
+                getString(R.string.fold3ds_notice_gift_title),
+                getString(R.string.fold3ds_notice_gift_body, item.game.title),
+                dedupeKey = "gift_${item.stableId}"
+            )
             if (_binding != null && isAdded) {
                 rebuildHomeTiles(preferSelectId = item.stableId)
+                refreshUnreadNotificationDot()
                 Toast.makeText(
                     ctx,
                     getString(R.string.fold3ds_gift_unwrapped_toast, item.game.title),
@@ -1220,9 +1242,7 @@ class Fold3DSHomeFragment : Fragment() {
     private fun launchApplet(kind: Fold3DSHomeItem.AppletKind) {
         val mainActivity = activity as? MainActivity
         when (kind) {
-            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> {
-                SettingsActivity.launch(requireContext(), SettingsFile.FILE_NAME_CONFIG, "", "")
-            }
+            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> openSystemSettingsHub()
             Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES -> {
                 findNavController().navigate(
                     R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
@@ -1594,6 +1614,16 @@ class Fold3DSHomeFragment : Fragment() {
             binding.bottomScreenContainer,
             target
         )
+        if (ok) {
+            Fold3DSNotificationsStore.post(
+                ctx,
+                Fold3DSNotificationsStore.Category.SYSTEM,
+                "📸",
+                getString(R.string.fold3ds_notice_shot_title),
+                getString(R.string.fold3ds_notice_shot_body)
+            )
+            refreshUnreadNotificationDot()
+        }
         Toast.makeText(
             ctx,
             if (ok) R.string.fold3ds_screenshot_saved_toast else R.string.fold3ds_screenshot_failed_toast,
@@ -1964,6 +1994,7 @@ class Fold3DSHomeFragment : Fragment() {
                 Fold3DSSoundEffects.playCursorMove(ctx)
                 rebuildHomeTiles()
             },
+            getString(R.string.fold3ds_sysset_title) to { openSystemSettingsHub() },
             getString(R.string.fold3ds_applet_azahar_settings) to {
                 SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
             },
@@ -2007,6 +2038,112 @@ class Fold3DSHomeFragment : Fragment() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    // ==================== TOP 5 MULTITASKING APPLETS & 5-PANEL SYSTEM SETTINGS ====================
+
+    private fun openGameNotesApplet() {
+        Fold3DSLiveGameSnapshot.clear()
+        Fold3DSGameNotesDialogFragment.newInstance()
+            .show(parentFragmentManager, Fold3DSGameNotesDialogFragment.TAG)
+    }
+
+    private fun openFriendsApplet() {
+        Fold3DSFriendsDialogFragment()
+            .show(parentFragmentManager, Fold3DSFriendsDialogFragment.TAG)
+    }
+
+    private fun openNotificationsApplet() {
+        val dlg = Fold3DSNotificationsDialogFragment().apply {
+            onUnreadChangedCallback = {
+                if (isAdded && _binding != null) refreshUnreadNotificationDot()
+            }
+        }
+        dlg.show(parentFragmentManager, Fold3DSNotificationsDialogFragment.TAG)
+    }
+
+    private fun openBrowserApplet() {
+        Fold3DSBrowserDialogFragment()
+            .show(parentFragmentManager, Fold3DSBrowserDialogFragment.TAG)
+    }
+
+    private fun openActivityLogApplet() {
+        Fold3DSActivityLogDialogFragment()
+            .show(parentFragmentManager, Fold3DSActivityLogDialogFragment.TAG)
+    }
+
+    private fun openSystemSettingsHub() {
+        val dlg = Fold3DSSystemSettingsDialogFragment().apply {
+            hostCallbacks = object : Fold3DSSystemSettingsDialogFragment.HostCallbacks {
+                override fun onOpenGameFolders() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
+                }
+
+                override fun onOpenInstallCia() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
+                }
+
+                override fun onOpenDownloadSystemFiles() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES)
+                }
+
+                override fun onOpenManageSystemFiles() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.SYSTEM_FILES_MANAGE)
+                }
+
+                override fun onOpenGpuDriverManager() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.GPU_DRIVER)
+                }
+
+                override fun onOpenShellSettings() {
+                    if (isAdded) openFold3DSSettings()
+                }
+
+                override fun onOpenClassicListMode() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.CLASSIC_LIST)
+                }
+
+                override fun onDisplayPrefsChanged() {
+                    if (!isAdded || _binding == null) return
+                    val ctx = requireContext()
+                    applyWindowBrightness()
+                    binding.fold3dsHomeShell.reloadPreferences()
+                    if (Fold3DSPreferences.isMicSpinEnabled(ctx)) {
+                        micBlowDetector?.start()
+                    } else {
+                        micBlowDetector?.stop()
+                    }
+                }
+            }
+        }
+        dlg.show(parentFragmentManager, Fold3DSSystemSettingsDialogFragment.TAG)
+    }
+
+    private fun refreshUnreadNotificationDot() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val unread = Fold3DSNotificationsStore.getUnreadCount(ctx)
+        if (unread > 0) {
+            b.viewNoticeUnreadDot.visibility = View.VISIBLE
+            if (noticeDotAnimator == null) {
+                noticeDotAnimator = ObjectAnimator.ofFloat(
+                    b.viewNoticeUnreadDot,
+                    View.ALPHA,
+                    1.0f,
+                    0.32f
+                ).apply {
+                    duration = 900L
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    start()
+                }
+            }
+        } else {
+            noticeDotAnimator?.cancel()
+            noticeDotAnimator = null
+            b.viewNoticeUnreadDot.alpha = 1f
+            b.viewNoticeUnreadDot.visibility = View.GONE
+        }
     }
 
     private fun openFold3DSSettings() {

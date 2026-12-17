@@ -295,66 +295,83 @@
                     android:layout_height="1dp"
                     android:layout_weight="1" />
 
-                <!-- Center 5 Authentic 3DS Glossy Applet Bubbles -->
+                <!-- Center 5 Authentic 3DS Glossy Multitasking Applet Bubbles:
+                     Game Notes · Friend List · Notifications (with SpotPass dot) · Browser · Activity Log -->
                 <ImageButton
-                    android:id="@+id/btn_3ds_applet_folders"
+                    android:id="@+id/btn_3ds_applet_notes"
                     android:layout_width="26dp"
                     android:layout_height="25dp"
                     android:layout_marginHorizontal="2dp"
                     android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_applet_game_folders"
+                    android:contentDescription="@string/fold3ds_notes_title"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_folder"
-                    app:tint="#E08E00" />
+                    android:src="@drawable/ic_chat"
+                    app:tint="#D97706" />
 
                 <ImageButton
-                    android:id="@+id/btn_3ds_applet_cia"
+                    android:id="@+id/btn_3ds_applet_friends"
                     android:layout_width="26dp"
                     android:layout_height="25dp"
                     android:layout_marginHorizontal="2dp"
                     android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_applet_install_cia"
+                    android:contentDescription="@string/fold3ds_friends_title"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_install"
-                    app:tint="#0D9668" />
+                    android:src="@drawable/ic_multiplayer"
+                    app:tint="#EA580C" />
+
+                <FrameLayout
+                    android:layout_width="28dp"
+                    android:layout_height="25dp"
+                    android:layout_marginHorizontal="1dp">
+
+                    <ImageButton
+                        android:id="@+id/btn_3ds_applet_notices"
+                        android:layout_width="26dp"
+                        android:layout_height="25dp"
+                        android:layout_gravity="center"
+                        android:background="@drawable/bg_3ds_top_applet_btn"
+                        android:contentDescription="@string/fold3ds_notices_title"
+                        android:padding="4dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_notification"
+                        app:tint="#059669" />
+
+                    <View
+                        android:id="@+id/view_notice_unread_dot"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="1dp"
+                        android:layout_marginEnd="1dp"
+                        android:background="@drawable/bg_fold3ds_spotpass_dot"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <ImageButton
-                    android:id="@+id/btn_3ds_applet_nus"
+                    android:id="@+id/btn_3ds_applet_browser"
                     android:layout_width="26dp"
                     android:layout_height="25dp"
                     android:layout_marginHorizontal="2dp"
                     android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_applet_download_sys"
+                    android:contentDescription="@string/fold3ds_browser_title"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_system_update"
+                    android:src="@drawable/ic_website"
                     app:tint="#0284C7" />
 
                 <ImageButton
-                    android:id="@+id/btn_3ds_applet_driver"
+                    android:id="@+id/btn_3ds_applet_activity"
                     android:layout_width="26dp"
                     android:layout_height="25dp"
                     android:layout_marginHorizontal="2dp"
                     android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_applet_gpu_driver"
+                    android:contentDescription="@string/fold3ds_activity_title"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_install_driver"
-                    app:tint="#7C3AED" />
-
-                <ImageButton
-                    android:id="@+id/btn_3ds_applet_rf"
-                    android:layout_width="26dp"
-                    android:layout_height="25dp"
-                    android:layout_marginHorizontal="2dp"
-                    android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_applet_azahar_settings"
-                    android:padding="4dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_settings"
-                    app:tint="#2563EB" />
+                    android:src="@drawable/ic_stats"
+                    app:tint="#4F46E5" />
 
                 <View
                     android:layout_width="0dp"
