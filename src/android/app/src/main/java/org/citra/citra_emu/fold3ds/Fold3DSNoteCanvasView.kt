@@ -239,7 +239,7 @@ class Fold3DSNoteCanvasView @JvmOverloads constructor(
                     commitPathSegment()
                 }
                 activePath.reset()
-                isDirty = true
+                hasUnsavedInk = true
                 invalidate()
                 onInkModified?.invoke()
                 parent?.requestDisallowInterceptTouchEvent(false)
