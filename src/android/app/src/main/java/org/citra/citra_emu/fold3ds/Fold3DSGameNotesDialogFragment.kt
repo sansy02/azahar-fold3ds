@@ -352,7 +352,7 @@ class Fold3DSGameNotesDialogFragment : DialogFragment() {
     private fun saveCurrentPageInk() {
         val b = _binding ?: return
         val ctx = context ?: return
-        if (!b.viewNoteCanvas.isDirty) return
+        if (!b.viewNoteCanvas.hasUnsavedInk) return
         val copy = b.viewNoteCanvas.getInkBitmapCopy()
         try {
             Fold3DSGameNotesStore.saveInkBitmap(

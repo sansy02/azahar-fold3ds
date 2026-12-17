@@ -90,7 +90,7 @@ class Fold3DSNoteCanvasView @JvmOverloads constructor(
     private var lastInkX = 0f
     private var lastInkY = 0f
     private var hasDragged = false
-    var isDirty: Boolean = false
+    var hasUnsavedInk: Boolean = false
         private set
 
     init {
@@ -105,7 +105,7 @@ class Fold3DSNoteCanvasView @JvmOverloads constructor(
             val dest = RectF(0f, 0f, INK_WIDTH.toFloat(), INK_HEIGHT.toFloat())
             inkCanvas.drawBitmap(bitmap, null, dest, bitmapDrawPaint)
         }
-        isDirty = false
+        hasUnsavedInk = false
         invalidate()
     }
 
@@ -123,7 +123,7 @@ class Fold3DSNoteCanvasView @JvmOverloads constructor(
     fun clearInk() {
         pushUndoSnapshot()
         inkBitmap.eraseColor(Color.TRANSPARENT)
-        isDirty = true
+        hasUnsavedInk = true
         invalidate()
         onInkModified?.invoke()
     }
@@ -136,7 +136,7 @@ class Fold3DSNoteCanvasView @JvmOverloads constructor(
         inkBitmap.eraseColor(Color.TRANSPARENT)
         inkCanvas.drawBitmap(prev, 0f, 0f, null)
         prev.recycle()
-        isDirty = true
+        hasUnsavedInk = true
         invalidate()
         onInkModified?.invoke()
         return true
