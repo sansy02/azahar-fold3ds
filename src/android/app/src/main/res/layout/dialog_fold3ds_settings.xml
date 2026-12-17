@@ -98,11 +98,11 @@
                 android:text="@string/fold3ds_theme_auto" />
 
             <com.google.android.material.chip.Chip
-                android:id="@+id/chip_theme_sky"
+                android:id="@+id/chip_theme_white"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/fold3ds_theme_sky_pearl" />
+                android:text="@string/fold3ds_theme_basic_white" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_theme_black"
@@ -112,11 +112,32 @@
                 android:text="@string/fold3ds_theme_basic_black" />
 
             <com.google.android.material.chip.Chip
-                android:id="@+id/chip_theme_sakura"
+                android:id="@+id/chip_theme_red"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/fold3ds_theme_sakura_pink" />
+                android:text="@string/fold3ds_theme_basic_red" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_blue"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_basic_blue" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_yellow"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_basic_yellow" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_theme_pink"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fold3ds_theme_basic_pink" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chip_theme_mint"
@@ -154,6 +175,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/fold3ds_settings_sound_effects" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switch_mic_spin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/fold3ds_settings_mic_spin" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/switch_auto_hide_gamepad"

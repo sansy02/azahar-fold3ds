@@ -5,6 +5,9 @@
 package org.citra.citra_emu.fold3ds
 
 import android.content.Context
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
+import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
 import org.citra.citra_emu.features.settings.model.CitraSettings
@@ -164,6 +167,11 @@ object Fold3DSHomeMenuHelper {
                 SystemSaveGame.setSystemLanguage(LANGUAGE_SIMPLIFIED_CHINESE)
                 SystemSaveGame.setCountryCode(COUNTRY_CHINA)
                 SystemSaveGame.save()
+            }
+            // Show genuine installed 3DS system apps (Mii Maker, Face Raiders, AR Games,
+            // StreetPass Mii Plaza, Camera, Sound, Activity Log, Download Play) on our desktop!
+            PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit {
+                putBoolean(CitraSettings.PREF_SHOW_HOME_APPS, true)
             }
             Fold3DSPreferences.setDefault4xApplied(context, true)
         } catch (e: Throwable) {
@@ -328,6 +336,9 @@ object Fold3DSHomeMenuHelper {
      * pre-writes 4x resolution for every installed HOME Menu.
      */
     fun onSystemFilesDownloaded(context: Context) {
+        PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit {
+            putBoolean(CitraSettings.PREF_SHOW_HOME_APPS, true)
+        }
         val installed = findAllInstalledHomeMenus(context)
         val best = installed.firstOrNull() ?: return
         for (menu in installed) {

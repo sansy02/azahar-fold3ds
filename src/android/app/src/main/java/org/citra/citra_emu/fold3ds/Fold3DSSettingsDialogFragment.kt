@@ -67,12 +67,15 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             }
         )
 
-        // 3DS HOME theme & custom wallpaper
+        // 3DS HOME theme & custom wallpaper (all 6 official free Basic colors + Mint + Wallpaper)
         binding.chipGroupHomeTheme.check(
             when (Fold3DSPreferences.getHomeTheme(ctx)) {
-                Fold3DSHomeTheme.SKY_PEARL -> R.id.chip_theme_sky
+                Fold3DSHomeTheme.BASIC_WHITE -> R.id.chip_theme_white
                 Fold3DSHomeTheme.BASIC_BLACK -> R.id.chip_theme_black
-                Fold3DSHomeTheme.SAKURA_PINK -> R.id.chip_theme_sakura
+                Fold3DSHomeTheme.BASIC_RED -> R.id.chip_theme_red
+                Fold3DSHomeTheme.BASIC_BLUE -> R.id.chip_theme_blue
+                Fold3DSHomeTheme.BASIC_YELLOW -> R.id.chip_theme_yellow
+                Fold3DSHomeTheme.BASIC_PINK -> R.id.chip_theme_pink
                 Fold3DSHomeTheme.MINT_LEAF -> R.id.chip_theme_mint
                 Fold3DSHomeTheme.CUSTOM_WALLPAPER -> R.id.chip_theme_wallpaper
                 Fold3DSHomeTheme.AUTO -> R.id.chip_theme_auto
@@ -82,6 +85,7 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
         binding.switchShellEnabled.isChecked = Fold3DSPreferences.isShellEnabled(ctx)
         binding.switchFrontendEnabled.isChecked = Fold3DSPreferences.isFrontendEnabled(ctx)
         binding.switchSoundEffects.isChecked = Fold3DSPreferences.isSoundEffectsEnabled(ctx)
+        binding.switchMicSpin.isChecked = Fold3DSPreferences.isMicSpinEnabled(ctx)
         binding.switchAutoHideGamepad.isChecked =
             Fold3DSPreferences.isAutoHideControlsForGamepad(ctx)
 
@@ -175,9 +179,12 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
 
         binding.chipGroupHomeTheme.setOnCheckedStateChangeListener { _, checkedIds ->
             val selected = when (checkedIds.firstOrNull()) {
-                R.id.chip_theme_sky -> Fold3DSHomeTheme.SKY_PEARL
+                R.id.chip_theme_white -> Fold3DSHomeTheme.BASIC_WHITE
                 R.id.chip_theme_black -> Fold3DSHomeTheme.BASIC_BLACK
-                R.id.chip_theme_sakura -> Fold3DSHomeTheme.SAKURA_PINK
+                R.id.chip_theme_red -> Fold3DSHomeTheme.BASIC_RED
+                R.id.chip_theme_blue -> Fold3DSHomeTheme.BASIC_BLUE
+                R.id.chip_theme_yellow -> Fold3DSHomeTheme.BASIC_YELLOW
+                R.id.chip_theme_pink -> Fold3DSHomeTheme.BASIC_PINK
                 R.id.chip_theme_mint -> Fold3DSHomeTheme.MINT_LEAF
                 R.id.chip_theme_wallpaper -> Fold3DSHomeTheme.CUSTOM_WALLPAPER
                 else -> Fold3DSHomeTheme.AUTO
@@ -210,6 +217,11 @@ class Fold3DSSettingsDialogFragment : DialogFragment() {
             if (isChecked) {
                 Fold3DSSoundEffects.playConfirmLaunch(ctx)
             }
+            onSettingsChanged?.invoke()
+        }
+
+        binding.switchMicSpin.setOnCheckedChangeListener { _, isChecked ->
+            Fold3DSPreferences.setMicSpinEnabled(ctx, isChecked)
             onSettingsChanged?.invoke()
         }
 

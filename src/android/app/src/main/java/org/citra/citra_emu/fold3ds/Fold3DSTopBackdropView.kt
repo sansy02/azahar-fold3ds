@@ -71,9 +71,21 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
     }
     private val horizonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val windPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
 
     private var startTimeMs = SystemClock.uptimeMillis()
     private var animating = false
+    private var windBurstEndMs: Long = 0L
+    private var windStrength: Float = 0f
+
+    fun triggerWindBurst(strength: Float) {
+        windStrength = strength.coerceIn(0.25f, 1.0f)
+        windBurstEndMs = SystemClock.uptimeMillis() + 950L
+        invalidate()
+    }
 
     private data class AmbientOrb(
         val baseX: Float,
@@ -330,6 +342,28 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
         canvas.scale(1f, 0.28f, w * 0.5f, h * 0.57f)
         canvas.drawCircle(w * 0.5f, h * 0.57f, w * 0.14f, shadowPaint)
         canvas.restore()
+
+        // 5. Breezy wind-streak ribbons when user blows into mic or swipes top screen!
+        val nowMs = SystemClock.uptimeMillis()
+        if (nowMs < windBurstEndMs) {
+            val remain = ((windBurstEndMs - nowMs) / 950f).coerceIn(0f, 1f)
+            val progress = 1f - remain
+            windPaint.strokeWidth = (2.2f * dp) * remain.coerceAtLeast(0.4f)
+            val windColor = if (isDark) Color.rgb(130, 232, 255) else Color.rgb(255, 255, 255)
+            windPaint.color = Color.argb(
+                (170 * remain * windStrength).toInt().coerceIn(0, 210),
+                Color.red(windColor),
+                Color.green(windColor),
+                Color.blue(windColor)
+            )
+            for (i in 0 until 5) {
+                val yBase = h * (0.24f + i * 0.14f)
+                val xStart = -w * 0.15f + progress * w * (1.2f + i * 0.08f)
+                val len = w * (0.16f + 0.04f * (i % 3))
+                val waveY = sin((progress * 9f + i).toDouble()).toFloat() * 7f * dp
+                canvas.drawLine(xStart, yBase + waveY, xStart + len, yBase - waveY * 0.5f, windPaint)
+            }
+        }
     }
 
     private data class Quad(val a: Int, val b: Int, val c: Int, val d: Int)

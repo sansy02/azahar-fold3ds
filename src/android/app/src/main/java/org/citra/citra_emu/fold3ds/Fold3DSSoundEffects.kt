@@ -44,6 +44,10 @@ object Fold3DSSoundEffects {
     @Volatile private var idHomeOpen: Int = 0
     @Volatile private var idHomeClose: Int = 0
     @Volatile private var idPin: Int = 0
+    @Volatile private var idGiftUnwrap: Int = 0
+    @Volatile private var idShutter: Int = 0
+    @Volatile private var idFolderOpen: Int = 0
+    @Volatile private var idFolderClose: Int = 0
 
     fun ensureInitialized(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
@@ -71,6 +75,10 @@ object Fold3DSSoundEffects {
                 idHomeOpen = loadSynth(pool, File(dir, "home_open.wav")) { synthesizeHomeOpen() }
                 idHomeClose = loadSynth(pool, File(dir, "home_close.wav")) { synthesizeHomeClose() }
                 idPin = loadSynth(pool, File(dir, "pin.wav")) { synthesizePin() }
+                idGiftUnwrap = loadSynth(pool, File(dir, "gift_unwrap.wav")) { synthesizeGiftUnwrap() }
+                idShutter = loadSynth(pool, File(dir, "shutter.wav")) { synthesizeShutter() }
+                idFolderOpen = loadSynth(pool, File(dir, "folder_open.wav")) { synthesizeFolder(opening = true) }
+                idFolderClose = loadSynth(pool, File(dir, "folder_close.wav")) { synthesizeFolder(opening = false) }
             } catch (e: Throwable) {
                 Log.error("[Fold3DSSoundEffects] Init failed: ${e.message}")
             }
@@ -91,6 +99,13 @@ object Fold3DSSoundEffects {
     fun playHomeClose(context: Context) = play(context, idHomeClose, 0.42f)
 
     fun playPinToggle(context: Context) = play(context, idPin, 0.46f)
+
+    fun playGiftUnwrap(context: Context) = play(context, idGiftUnwrap, 0.56f)
+
+    fun playShutter(context: Context) = play(context, idShutter, 0.50f)
+
+    fun playFolderToggle(context: Context, opening: Boolean) =
+        play(context, if (opening) idFolderOpen else idFolderClose, 0.46f)
 
     private fun play(context: Context, soundId: Int, volume: Float) {
         ensureInitialized(context)
@@ -153,6 +168,80 @@ object Fold3DSSoundEffects {
                 }
             }
             out[i] = toPcm16(sum * 0.52)
+        }
+        return out
+    }
+
+    /** Celebratory sparkling Nintendo 3DS gift-box unwrap fanfare (C5 -> E5 -> G5 -> C6). */
+    private fun synthesizeGiftUnwrap(): ShortArray {
+        val n = (SAMPLE_RATE * 0.42).toInt()
+        val out = ShortArray(n)
+        val notes = arrayOf(
+            Triple(0.000, 523.25, 0.50),
+            Triple(0.055, 659.25, 0.52),
+            Triple(0.110, 783.99, 0.56),
+            Triple(0.165, 1046.50, 0.65),
+            Triple(0.220, 1567.98, 0.42)
+        )
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 13.5)
+                    val wave = sin(TWO_PI * freq * lt) * 0.78 +
+                        sin(TWO_PI * freq * 2.0 * lt) * 0.16 +
+                        sin(TWO_PI * freq * 3.0 * lt) * 0.06
+                    sum += wave * attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.48)
+        }
+        return out
+    }
+
+    /** Crisp 3DS camera shutter snap for HOME Menu screenshots (Y + D-Pad). */
+    private fun synthesizeShutter(): ShortArray {
+        val n = (SAMPLE_RATE * 0.095).toInt()
+        val out = ShortArray(n)
+        var seed = 0x5EED1234
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            // Two short crisp mechanical clicks at 0ms and 34ms
+            val e1 = exp(-t * 160.0)
+            val e2 = if (t >= 0.034) exp(-(t - 0.034) * 140.0) * 0.85 else 0.0
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val tone = sin(TWO_PI * 1950.0 * t) * 0.35 + noise * 0.65
+            out[i] = toPcm16(tone * (e1 + e2) * 0.60)
+        }
+        return out
+    }
+
+    /** Soft wooden 3DS folder open/close chime. */
+    private fun synthesizeFolder(opening: Boolean): ShortArray {
+        val n = (SAMPLE_RATE * 0.13).toInt()
+        val out = ShortArray(n)
+        val notes = if (opening) {
+            arrayOf(Triple(0.0, 587.33, 0.54), Triple(0.042, 880.0, 0.58))
+        } else {
+            arrayOf(Triple(0.0, 880.0, 0.54), Triple(0.042, 587.33, 0.56))
+        }
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 32.0)
+                    sum += (sin(TWO_PI * freq * lt) * 0.85 + sin(TWO_PI * freq * 2.0 * lt) * 0.15) *
+                        attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.54)
         }
         return out
     }
@@ -225,6 +314,80 @@ object Fold3DSSoundEffects {
         return out
     }
 
+    /** Celebratory sparkling Nintendo 3DS gift-box unwrap fanfare (C5 -> E5 -> G5 -> C6). */
+    private fun synthesizeGiftUnwrap(): ShortArray {
+        val n = (SAMPLE_RATE * 0.42).toInt()
+        val out = ShortArray(n)
+        val notes = arrayOf(
+            Triple(0.000, 523.25, 0.50),
+            Triple(0.055, 659.25, 0.52),
+            Triple(0.110, 783.99, 0.56),
+            Triple(0.165, 1046.50, 0.65),
+            Triple(0.220, 1567.98, 0.42)
+        )
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 13.5)
+                    val wave = sin(TWO_PI * freq * lt) * 0.78 +
+                        sin(TWO_PI * freq * 2.0 * lt) * 0.16 +
+                        sin(TWO_PI * freq * 3.0 * lt) * 0.06
+                    sum += wave * attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.48)
+        }
+        return out
+    }
+
+    /** Crisp 3DS camera shutter snap for HOME Menu screenshots (Y + D-Pad). */
+    private fun synthesizeShutter(): ShortArray {
+        val n = (SAMPLE_RATE * 0.095).toInt()
+        val out = ShortArray(n)
+        var seed = 0x5EED1234
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            // Two short crisp mechanical clicks at 0ms and 34ms
+            val e1 = exp(-t * 160.0)
+            val e2 = if (t >= 0.034) exp(-(t - 0.034) * 140.0) * 0.85 else 0.0
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val tone = sin(TWO_PI * 1950.0 * t) * 0.35 + noise * 0.65
+            out[i] = toPcm16(tone * (e1 + e2) * 0.60)
+        }
+        return out
+    }
+
+    /** Soft wooden 3DS folder open/close chime. */
+    private fun synthesizeFolder(opening: Boolean): ShortArray {
+        val n = (SAMPLE_RATE * 0.13).toInt()
+        val out = ShortArray(n)
+        val notes = if (opening) {
+            arrayOf(Triple(0.0, 587.33, 0.54), Triple(0.042, 880.0, 0.58))
+        } else {
+            arrayOf(Triple(0.0, 880.0, 0.54), Triple(0.042, 587.33, 0.56))
+        }
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 32.0)
+                    sum += (sin(TWO_PI * freq * lt) * 0.85 + sin(TWO_PI * freq * 2.0 * lt) * 0.15) *
+                        attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.54)
+        }
+        return out
+    }
+
     private fun synthesizeHomeClose(): ShortArray {
         val n = (SAMPLE_RATE * 0.125).toInt()
         val out = ShortArray(n)
@@ -268,6 +431,80 @@ object Fold3DSSoundEffects {
                 }
             }
             out[i] = toPcm16(sum * 0.52)
+        }
+        return out
+    }
+
+    /** Celebratory sparkling Nintendo 3DS gift-box unwrap fanfare (C5 -> E5 -> G5 -> C6). */
+    private fun synthesizeGiftUnwrap(): ShortArray {
+        val n = (SAMPLE_RATE * 0.42).toInt()
+        val out = ShortArray(n)
+        val notes = arrayOf(
+            Triple(0.000, 523.25, 0.50),
+            Triple(0.055, 659.25, 0.52),
+            Triple(0.110, 783.99, 0.56),
+            Triple(0.165, 1046.50, 0.65),
+            Triple(0.220, 1567.98, 0.42)
+        )
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 13.5)
+                    val wave = sin(TWO_PI * freq * lt) * 0.78 +
+                        sin(TWO_PI * freq * 2.0 * lt) * 0.16 +
+                        sin(TWO_PI * freq * 3.0 * lt) * 0.06
+                    sum += wave * attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.48)
+        }
+        return out
+    }
+
+    /** Crisp 3DS camera shutter snap for HOME Menu screenshots (Y + D-Pad). */
+    private fun synthesizeShutter(): ShortArray {
+        val n = (SAMPLE_RATE * 0.095).toInt()
+        val out = ShortArray(n)
+        var seed = 0x5EED1234
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            // Two short crisp mechanical clicks at 0ms and 34ms
+            val e1 = exp(-t * 160.0)
+            val e2 = if (t >= 0.034) exp(-(t - 0.034) * 140.0) * 0.85 else 0.0
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val tone = sin(TWO_PI * 1950.0 * t) * 0.35 + noise * 0.65
+            out[i] = toPcm16(tone * (e1 + e2) * 0.60)
+        }
+        return out
+    }
+
+    /** Soft wooden 3DS folder open/close chime. */
+    private fun synthesizeFolder(opening: Boolean): ShortArray {
+        val n = (SAMPLE_RATE * 0.13).toInt()
+        val out = ShortArray(n)
+        val notes = if (opening) {
+            arrayOf(Triple(0.0, 587.33, 0.54), Triple(0.042, 880.0, 0.58))
+        } else {
+            arrayOf(Triple(0.0, 880.0, 0.54), Triple(0.042, 587.33, 0.56))
+        }
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.004).coerceAtMost(1.0)
+                    val decay = exp(-lt * 32.0)
+                    sum += (sin(TWO_PI * freq * lt) * 0.85 + sin(TWO_PI * freq * 2.0 * lt) * 0.15) *
+                        attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.54)
         }
         return out
     }

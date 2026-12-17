@@ -4,15 +4,19 @@
 
 package org.citra.citra_emu.fold3ds
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.LruCache
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import java.nio.IntBuffer
@@ -21,11 +25,12 @@ import org.citra.citra_emu.databinding.ItemFold3dsTileBinding
 import org.citra.citra_emu.model.Game
 
 /**
- * Horizontal Nintendo 3DS HOME-style icon grid adapter with fast SMDH bitmap caching
- * and animated aqua-cyan cursor selection highlight.
+ * Horizontal Nintendo 3DS HOME-style icon grid adapter supporting 1~6 row zoom,
+ * SMDH bitmap caching, 3DS Folders with 1st-character covers & badges, decorative Badges,
+ * bouncing 3DS Gift-Wrap boxes, move-mode lift feedback, and 4-corner cyan selection brackets.
  */
 class Fold3DSHomeAdapter(
-    private val onTileClick: (position: Int, item: Fold3DSHomeItem) -> Unit,
+    private val onTileClick: (position: Int, item: Fold3DSHomeItem, itemView: View) -> Unit,
     private val onTileLongClick: (position: Int, item: Fold3DSHomeItem) -> Unit
 ) : RecyclerView.Adapter<Fold3DSHomeAdapter.TileViewHolder>() {
 
@@ -33,9 +38,18 @@ class Fold3DSHomeAdapter(
     var selectedPosition: Int = 0
         private set
 
+    /** Non-null while carrying an icon to another slot or into a folder. */
+    var movingStableId: String? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                notifyDataSetChanged()
+            }
+        }
+
     var tileSizePx: Int = 180
         set(value) {
-            val clamped = value.coerceAtLeast(80)
+            val clamped = value.coerceAtLeast(48)
             if (field != clamped) {
                 field = clamped
                 notifyDataSetChanged()
@@ -83,39 +97,95 @@ class Fold3DSHomeAdapter(
         holder.bind(items[position], position == selectedPosition)
     }
 
+    override fun onViewRecycled(holder: TileViewHolder) {
+        holder.stopAnimations()
+        super.onViewRecycled(holder)
+    }
+
     override fun getItemCount(): Int = items.size
 
     inner class TileViewHolder(
         private val binding: ItemFold3dsTileBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
+        private var giftHopAnimator: ObjectAnimator? = null
+
+        fun stopAnimations() {
+            giftHopAnimator?.cancel()
+            giftHopAnimator = null
+            binding.tileCard.translationY = 0f
+            binding.tileCard.rotation = 0f
+        }
+
         fun bind(item: Fold3DSHomeItem, isSelected: Boolean) {
+            stopAnimations()
+            val ctx = binding.root.context
+            val dp = ctx.resources.displayMetrics.density
+            val isDense = tileSizePx < (44f * dp)
+
             val lp = binding.tileRoot.layoutParams
             if (lp.width != tileSizePx || lp.height != tileSizePx) {
                 lp.width = tileSizePx
                 lp.height = tileSizePx
                 binding.tileRoot.layoutParams = lp
             }
+            val outerPad = if (isDense) (1.5f * dp).toInt() else (3f * dp).toInt()
+            binding.tileRoot.setPadding(outerPad, outerPad, outerPad, outerPad)
 
-            if (isSelected) {
+            val isMoving = movingStableId != null && movingStableId == item.stableId
+            if (isSelected || isMoving) {
                 binding.tileSelectionRing.setBackgroundResource(R.drawable.bg_3ds_cursor_brackets)
                 if (item !is Fold3DSHomeItem.EmptySlotTile) {
-                    binding.tileCard.animate().scaleX(1.05f).scaleY(1.05f).setDuration(110).start()
+                    val scale = if (isMoving) 1.10f else 1.05f
+                    binding.tileCard.animate().scaleX(scale).scaleY(scale).setDuration(110).start()
                 }
             } else {
                 binding.tileSelectionRing.background = null
                 binding.tileCard.animate().scaleX(1.0f).scaleY(1.0f).setDuration(110).start()
             }
+            binding.tileCard.alpha = if (isMoving) 0.80f else 1.0f
 
-            val ctx = binding.root.context
-            bindTileVisuals(ctx, item, binding.imageTileIcon, binding.tileCard, binding.textTileBadge)
+            bindTileVisuals(
+                context = ctx,
+                item = item,
+                iconView = binding.imageTileIcon,
+                cardContainer = binding.tileCard,
+                badgeView = if (isDense) null else binding.textTileBadge,
+                centerGlyphView = binding.textTileCenterGlyph,
+                folderBadgeView = if (isDense) null else binding.textTileFolderBadge,
+                tileSizePx = tileSizePx
+            )
+            if (isDense) {
+                binding.textTileBadge.visibility = View.GONE
+                binding.textTileFolderBadge.visibility = View.GONE
+            }
+
             binding.textTilePin.visibility =
-                if (item is Fold3DSHomeItem.GameTile && item.isPinned) View.VISIBLE else View.GONE
+                if (!isDense && item is Fold3DSHomeItem.GameTile && item.isPinned && !item.isGiftWrapped) {
+                    View.VISIBLE
+                } else {
+                    View.GONE
+                }
+
+            // Iconic Nintendo 3DS gentle bobbing bounce on wrapped gift boxes!
+            if (item is Fold3DSHomeItem.GameTile && item.isGiftWrapped) {
+                giftHopAnimator = ObjectAnimator.ofFloat(
+                    binding.tileCard,
+                    View.TRANSLATION_Y,
+                    0f,
+                    -3.5f * dp,
+                    0f
+                ).apply {
+                    duration = 1200L
+                    repeatCount = ValueAnimator.INFINITE
+                    start()
+                }
+            }
 
             binding.root.setOnClickListener {
                 val pos = bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) {
-                    onTileClick(pos, items[pos])
+                    onTileClick(pos, items[pos], binding.tileCard)
                 }
             }
             binding.root.setOnLongClickListener {
@@ -129,7 +199,7 @@ class Fold3DSHomeAdapter(
     }
 
     companion object {
-        private val iconCache = LruCache<String, Bitmap>(128)
+        private val iconCache = LruCache<String, Bitmap>(160)
 
         fun decodeGameIcon(game: Game): Bitmap? {
             val cached = iconCache.get(game.path)
@@ -151,48 +221,138 @@ class Fold3DSHomeAdapter(
             item: Fold3DSHomeItem,
             iconView: ImageView,
             cardContainer: View,
-            badgeView: android.widget.TextView?
+            badgeView: TextView?,
+            centerGlyphView: TextView? = null,
+            folderBadgeView: TextView? = null,
+            tileSizePx: Int = 160
         ) {
             val dp = context.resources.displayMetrics.density
+            val cornerR = (tileSizePx * 0.16f).coerceIn(6f * dp, 15f * dp)
+
+            centerGlyphView?.visibility = View.GONE
+            folderBadgeView?.visibility = View.GONE
+
             when (item) {
                 is Fold3DSHomeItem.GameTile -> {
-                    iconView.setPadding(0, 0, 0, 0)
-                    iconView.imageTintList = null
-                    iconView.scaleType = ImageView.ScaleType.CENTER_CROP
-                    cardContainer.setBackgroundResource(R.drawable.bg_fold3ds_tile_frame)
-                    cardContainer.elevation = 2f * dp
-                    val bmp = decodeGameIcon(item.game)
-                    if (bmp != null) {
-                        iconView.setImageBitmap(bmp)
+                    if (item.isGiftWrapped) {
+                        // Authentic Nintendo 3DS cream-pink Gift Box!
+                        iconView.setImageDrawable(null)
+                        iconView.setPadding(0, 0, 0, 0)
+                        cardContainer.background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(Color.parseColor("#FFF7FB"), Color.parseColor("#FCE1EE"))
+                        ).apply {
+                            cornerRadius = cornerR
+                            setStroke((2f * dp).toInt(), Color.parseColor("#F43F5E"))
+                        }
+                        cardContainer.elevation = 3f * dp
+                        centerGlyphView?.let { gv ->
+                            gv.visibility = View.VISIBLE
+                            gv.text = "🎁"
+                            gv.setTextSize(
+                                TypedValue.COMPLEX_UNIT_PX,
+                                (tileSizePx * 0.44f).coerceIn(14f * dp, 44f * dp)
+                            )
+                        }
+                        badgeView?.let { b ->
+                            b.visibility = View.VISIBLE
+                            b.text = "NEW"
+                        }
                     } else {
-                        iconView.setImageResource(R.drawable.no_icon)
-                    }
-                    badgeView?.let { badge ->
-                        if (item.game.isSystemTitle) {
-                            badge.visibility = View.VISIBLE
-                            badge.text = "SYS"
-                        } else if (item.game.fileType.isNotEmpty() && item.game.fileType != "unknown") {
-                            badge.visibility = View.VISIBLE
-                            badge.text = item.game.fileType.uppercase().take(4)
+                        iconView.setPadding(0, 0, 0, 0)
+                        iconView.imageTintList = null
+                        iconView.scaleType = ImageView.ScaleType.CENTER_CROP
+                        cardContainer.setBackgroundResource(R.drawable.bg_fold3ds_tile_frame)
+                        cardContainer.elevation = 2f * dp
+                        val bmp = decodeGameIcon(item.game)
+                        if (bmp != null) {
+                            iconView.setImageBitmap(bmp)
                         } else {
-                            badge.visibility = View.GONE
+                            iconView.setImageResource(R.drawable.no_icon)
+                        }
+                        badgeView?.let { badge ->
+                            if (item.game.isSystemTitle) {
+                                badge.visibility = View.VISIBLE
+                                badge.text = "SYS"
+                            } else if (item.game.fileType.isNotEmpty() && item.game.fileType != "unknown") {
+                                badge.visibility = View.VISIBLE
+                                badge.text = item.game.fileType.uppercase().take(4)
+                            } else {
+                                badge.visibility = View.GONE
+                            }
                         }
                     }
                 }
 
+                is Fold3DSHomeItem.FolderTile -> {
+                    iconView.setImageDrawable(null)
+                    iconView.setPadding(0, 0, 0, 0)
+                    cardContainer.background = GradientDrawable(
+                        GradientDrawable.Orientation.TOP_BOTTOM,
+                        intArrayOf(Color.parseColor("#FFFDF7"), Color.parseColor("#DCE7F3"))
+                    ).apply {
+                        cornerRadius = cornerR
+                        setStroke((1.8f * dp).toInt(), Color.parseColor("#7CA2C8"))
+                    }
+                    cardContainer.elevation = 2.5f * dp
+                    centerGlyphView?.let { gv ->
+                        gv.visibility = View.VISIBLE
+                        gv.text = item.folder.coverChar()
+                        gv.setTextColor(Color.parseColor("#1D3E5E"))
+                        gv.setTextSize(
+                            TypedValue.COMPLEX_UNIT_PX,
+                            (tileSizePx * 0.42f).coerceIn(13f * dp, 42f * dp)
+                        )
+                    }
+                    val attachedBadge = Fold3DSBadges.byId(item.folder.badgeId)
+                    folderBadgeView?.let { fb ->
+                        if (attachedBadge != null) {
+                            fb.visibility = View.VISIBLE
+                            fb.text = attachedBadge.symbol
+                            fb.setTextColor(attachedBadge.bgEnd)
+                        }
+                    }
+                    badgeView?.let { b ->
+                        b.visibility = View.VISIBLE
+                        b.text = "${item.itemCount}"
+                    }
+                }
+
+                is Fold3DSHomeItem.BadgeTile -> {
+                    iconView.setImageDrawable(null)
+                    iconView.setPadding(0, 0, 0, 0)
+                    cardContainer.background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(item.badge.bgStart, item.badge.bgEnd)
+                    ).apply {
+                        cornerRadius = cornerR * 1.35f
+                        setStroke((1.5f * dp).toInt(), Color.argb(170, 255, 255, 255))
+                    }
+                    cardContainer.elevation = 2.5f * dp
+                    centerGlyphView?.let { gv ->
+                        gv.visibility = View.VISIBLE
+                        gv.text = item.badge.symbol
+                        gv.setTextColor(Color.WHITE)
+                        gv.setTextSize(
+                            TypedValue.COMPLEX_UNIT_PX,
+                            (tileSizePx * 0.46f).coerceIn(14f * dp, 46f * dp)
+                        )
+                    }
+                    badgeView?.visibility = View.GONE
+                }
+
                 is Fold3DSHomeItem.AppletTile -> {
-                    val pad = (13f * dp).toInt()
+                    val pad = (tileSizePx * 0.18f).toInt().coerceIn((4f * dp).toInt(), (16f * dp).toInt())
                     iconView.setPadding(pad, pad, pad, pad)
                     iconView.scaleType = ImageView.ScaleType.FIT_CENTER
                     iconView.setImageDrawable(ContextCompat.getDrawable(context, item.kind.iconRes))
                     iconView.setColorFilter(Color.WHITE)
-                    val bg = GradientDrawable(
+                    cardContainer.background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
                         intArrayOf(item.kind.bgStartColor, item.kind.bgEndColor)
                     ).apply {
-                        cornerRadius = 14f * dp
+                        cornerRadius = cornerR
                     }
-                    cardContainer.background = bg
                     cardContainer.elevation = 2f * dp
                     badgeView?.let { badge ->
                         badge.visibility = View.VISIBLE

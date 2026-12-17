@@ -40,6 +40,7 @@ import org.citra.citra_emu.databinding.DialogSoftwareKeyboardBinding
 import org.citra.citra_emu.databinding.FragmentSystemFilesBinding
 import org.citra.citra_emu.features.settings.SettingKeys
 import org.citra.citra_emu.features.settings.model.CitraSettings
+import org.citra.citra_emu.fold3ds.Fold3DSPreferences
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.SystemSaveGame
 import org.citra.citra_emu.viewmodel.GamesViewModel
@@ -325,16 +326,23 @@ class SystemFilesFragment : Fragment() {
             }
         }
 
-        populateHomeMenuOptions()
-        binding.buttonStartHomeMenu.setOnClickListener {
-            val menuPath = homeMenuMap[binding.dropdownSystemRegionStart.text.toString()]!!
-            val menu = Game(
-                title = getString(R.string.home_menu),
-                path = menuPath,
-                filename = ""
-            )
-            val action = HomeNavigationDirections.actionGlobalEmulationActivity(menu)
-            binding.root.findNavController().navigate(action)
+        if (Fold3DSPreferences.isFrontendEnabled(requireContext())) {
+            // Unified Azahar Fold 3DS OS replaces Nintendo's raw HOME Menu screen;
+            // downloaded system apps (Mii Maker, AR Games, Face Raiders, etc.) appear directly on desktop.
+            binding.systemRegionStart.visibility = View.GONE
+            binding.buttonStartHomeMenu.visibility = View.GONE
+        } else {
+            populateHomeMenuOptions()
+            binding.buttonStartHomeMenu.setOnClickListener {
+                val menuPath = homeMenuMap[binding.dropdownSystemRegionStart.text.toString()]!!
+                val menu = Game(
+                    title = getString(R.string.home_menu),
+                    path = menuPath,
+                    filename = ""
+                )
+                val action = HomeNavigationDirections.actionGlobalEmulationActivity(menu)
+                binding.root.findNavController().navigate(action)
+            }
         }
     }
 

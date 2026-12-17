@@ -37,8 +37,13 @@ object Fold3DSPreferences {
     private const val KEY_HINGE_OFFSET_PCT = "fold3ds_hinge_offset_pct"
     private const val KEY_SHOULDER_OFFSET_PCT = "fold3ds_shoulder_offset_pct"
     private const val KEY_HOME_THEME_ID = "fold3ds_home_theme_id"
+    private const val KEY_THEME_SHUFFLE_ENABLED = "fold3ds_theme_shuffle_enabled"
+    private const val KEY_THEME_SHUFFLE_IDS = "fold3ds_theme_shuffle_ids"
     private const val KEY_PINNED_GAMES = "fold3ds_pinned_games"
     private const val KEY_HOME_SORT_MODE = "fold3ds_home_sort_mode"
+    private const val KEY_MIC_SPIN_ENABLED = "fold3ds_mic_spin_enabled"
+    private const val KEY_HOME_BRIGHTNESS_LEVEL = "fold3ds_home_brightness_level"
+    private const val KEY_POWER_SAVING_MODE = "fold3ds_power_saving_mode"
 
     const val ORIENTATION_PORTRAIT = 0
     const val ORIENTATION_AUTO = 1
@@ -154,10 +159,10 @@ object Fold3DSPreferences {
     }
 
     fun getGridRows(context: Context): Int =
-        prefs(context).getInt(KEY_GRID_ROWS, 3).coerceIn(1, 4)
+        prefs(context).getInt(KEY_GRID_ROWS, 3).coerceIn(1, 6)
 
     fun setGridRows(context: Context, rows: Int) {
-        prefs(context).edit { putInt(KEY_GRID_ROWS, rows.coerceIn(1, 4)) }
+        prefs(context).edit { putInt(KEY_GRID_ROWS, rows.coerceIn(1, 6)) }
     }
 
     fun getOrientationMode(context: Context): Int =
@@ -242,5 +247,53 @@ object Fold3DSPreferences {
 
     fun setHomeSortMode(context: Context, mode: Int) {
         prefs(context).edit { putInt(KEY_HOME_SORT_MODE, mode) }
+    }
+
+    fun isMicSpinEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MIC_SPIN_ENABLED, true)
+
+    fun setMicSpinEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_MIC_SPIN_ENABLED, enabled) }
+    }
+
+    /** 0 = Follow Android System brightness; 1..5 = 3DS Brightness levels 1..5. */
+    fun getHomeBrightnessLevel(context: Context): Int =
+        prefs(context).getInt(KEY_HOME_BRIGHTNESS_LEVEL, 0).coerceIn(0, 5)
+
+    fun setHomeBrightnessLevel(context: Context, level: Int) {
+        prefs(context).edit { putInt(KEY_HOME_BRIGHTNESS_LEVEL, level.coerceIn(0, 5)) }
+    }
+
+    fun isPowerSavingMode(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_POWER_SAVING_MODE, false)
+
+    fun setPowerSavingMode(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_POWER_SAVING_MODE, enabled) }
+    }
+
+    fun isThemeShuffleEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_THEME_SHUFFLE_ENABLED, false)
+
+    fun setThemeShuffleEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_THEME_SHUFFLE_ENABLED, enabled) }
+    }
+
+    fun getShuffleThemeIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_THEME_SHUFFLE_IDS, emptySet())?.toSet() ?: emptySet()
+
+    fun setShuffleThemeIds(context: Context, ids: Set<String>) {
+        prefs(context).edit { putStringSet(KEY_THEME_SHUFFLE_IDS, ids.take(10).toSet()) }
+    }
+
+    /** Rotates to a random favorite theme from the Shuffle Favorites pool (up to 10 themes). */
+    fun rollNextShuffledTheme(context: Context): Fold3DSHomeTheme? {
+        if (!isThemeShuffleEnabled(context)) return null
+        val pool = getShuffleThemeIds(context).map { Fold3DSHomeTheme.fromId(it) }.distinct()
+        if (pool.isEmpty()) return null
+        val current = getHomeTheme(context)
+        val candidates = if (pool.size > 1) pool.filter { it != current } else pool
+        val picked = candidates.random()
+        setHomeTheme(context, picked)
+        return picked
     }
 }

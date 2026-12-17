@@ -9,8 +9,9 @@ import android.graphics.Color
 import java.io.File
 
 /**
- * Authentic Nintendo 3DS HOME Menu color themes and custom wallpaper support,
- * independent from (or synchronized with) the physical console shell finish ([Fold3DSSkin]).
+ * Authentic Nintendo 3DS HOME Menu themes:
+ * includes ALL 6 official free built-in 3DS Basic themes (White, Black, Red, Blue, Yellow, Pink),
+ * plus Follow Shell (Auto), Mint Leaf, and Custom Album Wallpaper.
  */
 enum class Fold3DSHomeTheme(
     val id: String,
@@ -36,17 +37,17 @@ enum class Fold3DSHomeTheme(
         botGradBot = Color.parseColor("#E3ECF6"),
         accentColor = Color.parseColor("#00AEEF")
     ),
-    SKY_PEARL(
-        id = "sky_pearl",
+    BASIC_WHITE(
+        id = "basic_white",
         isDark = false,
-        topGradTop = Color.parseColor("#F5FCFF"),
-        topGradMid = Color.parseColor("#DCF0FF"),
-        topGradBot = Color.parseColor("#C2E3FC"),
+        topGradTop = Color.parseColor("#FFFFFF"),
+        topGradMid = Color.parseColor("#F1F5FA"),
+        topGradBot = Color.parseColor("#E1EAF3"),
         topGlow = Color.parseColor("#66FFFFFF"),
-        botGradTop = Color.parseColor("#F8FCFF"),
-        botGradMid = Color.parseColor("#EBF4FD"),
-        botGradBot = Color.parseColor("#DCEBFA"),
-        accentColor = Color.parseColor("#009CE6")
+        botGradTop = Color.parseColor("#FCFDFE"),
+        botGradMid = Color.parseColor("#F2F6FA"),
+        botGradBot = Color.parseColor("#E6EEF6"),
+        accentColor = Color.parseColor("#00AEEF")
     ),
     BASIC_BLACK(
         id = "basic_black",
@@ -60,8 +61,44 @@ enum class Fold3DSHomeTheme(
         botGradBot = Color.parseColor("#111722"),
         accentColor = Color.parseColor("#38BDF8")
     ),
-    SAKURA_PINK(
-        id = "sakura_pink",
+    BASIC_RED(
+        id = "basic_red",
+        isDark = false,
+        topGradTop = Color.parseColor("#FFF6F6"),
+        topGradMid = Color.parseColor("#FDE1E1"),
+        topGradBot = Color.parseColor("#F9C6C6"),
+        topGlow = Color.parseColor("#60FFFFFF"),
+        botGradTop = Color.parseColor("#FFF9F9"),
+        botGradMid = Color.parseColor("#FCEAEA"),
+        botGradBot = Color.parseColor("#F6D6D6"),
+        accentColor = Color.parseColor("#EF4444")
+    ),
+    BASIC_BLUE(
+        id = "basic_blue",
+        isDark = false,
+        topGradTop = Color.parseColor("#F5FCFF"),
+        topGradMid = Color.parseColor("#DCF0FF"),
+        topGradBot = Color.parseColor("#C2E3FC"),
+        topGlow = Color.parseColor("#66FFFFFF"),
+        botGradTop = Color.parseColor("#F8FCFF"),
+        botGradMid = Color.parseColor("#EBF4FD"),
+        botGradBot = Color.parseColor("#DCEBFA"),
+        accentColor = Color.parseColor("#0284C7")
+    ),
+    BASIC_YELLOW(
+        id = "basic_yellow",
+        isDark = false,
+        topGradTop = Color.parseColor("#FFFDF2"),
+        topGradMid = Color.parseColor("#FEF3C7"),
+        topGradBot = Color.parseColor("#FDE68A"),
+        topGlow = Color.parseColor("#66FFFFFF"),
+        botGradTop = Color.parseColor("#FFFDF5"),
+        botGradMid = Color.parseColor("#FEF6D8"),
+        botGradBot = Color.parseColor("#FBEBB5"),
+        accentColor = Color.parseColor("#D97706")
+    ),
+    BASIC_PINK(
+        id = "basic_pink",
         isDark = false,
         topGradTop = Color.parseColor("#FFF8FB"),
         topGradMid = Color.parseColor("#FCE6F0"),
@@ -103,8 +140,11 @@ enum class Fold3DSHomeTheme(
     }
 
     companion object {
-        fun fromId(id: String?): Fold3DSHomeTheme =
-            entries.firstOrNull { it.id == id } ?: AUTO
+        fun fromId(id: String?): Fold3DSHomeTheme = when (id) {
+            "sky_pearl" -> BASIC_BLUE
+            "sakura_pink" -> BASIC_PINK
+            else -> entries.firstOrNull { it.id == id } ?: AUTO
+        }
 
         fun wallpaperFile(context: Context): File =
             File(context.applicationContext.filesDir, "fold3ds_wallpaper.jpg")

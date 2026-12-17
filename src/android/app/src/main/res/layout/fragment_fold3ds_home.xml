@@ -33,7 +33,7 @@
                 android:background="#28FFFFFF"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="9dp">
+                android:paddingHorizontal="8dp">
 
                 <TextView
                     android:id="@+id/text_top_brand"
@@ -54,7 +54,7 @@
                     android:id="@+id/text_top_driver_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="5dp"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="#3A5875"
@@ -66,11 +66,30 @@
                     android:layout_height="1dp"
                     android:layout_weight="1" />
 
+                <!-- Alternating Nintendo 3DS Pedometer Steps / Play Coins Pill -->
+                <TextView
+                    android:id="@+id/text_top_steps_coins"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="1dp"
+                    android:textColor="#B45309"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    tools:text="🪙 12" />
+
                 <TextView
                     android:id="@+id/text_top_game_count"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="7dp"
+                    android:layout_marginEnd="6dp"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#3A5875"
                     android:textSize="9.5sp"
@@ -80,22 +99,22 @@
                     android:id="@+id/text_top_date"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="5dp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#2C4A66"
                     android:textSize="9.5sp"
-                    tools:text="12/08 周二" />
+                    tools:text="12/17 周四" />
 
                 <TextView
                     android:id="@+id/text_top_clock"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="5dp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="#17324D"
                     android:textSize="10.5sp"
                     android:textStyle="bold"
-                    tools:text="08:15" />
+                    tools:text="17:00" />
 
                 <org.citra.citra_emu.fold3ds.Fold3DSBatteryView
                     android:id="@+id/view_top_battery"
@@ -114,11 +133,14 @@
                     tools:text="92%" />
             </LinearLayout>
 
-            <!-- Center Animated 3DS 3D Banner Stage -->
+            <!-- Center Animated 3DS 3D Banner Stage (Blow mic or tap/swipe to spin!) -->
             <LinearLayout
+                android:id="@+id/top_banner_stage"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingHorizontal="16dp"
@@ -146,6 +168,28 @@
                             android:contentDescription="@null"
                             android:scaleType="centerCrop"
                             tools:src="@drawable/ic_home" />
+
+                        <TextView
+                            android:id="@+id/text_banner_glyph"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:textColor="#1D3E5E"
+                            android:textSize="32sp"
+                            android:textStyle="bold"
+                            android:visibility="gone"
+                            tools:text="🎁" />
+
+                        <TextView
+                            android:id="@+id/text_banner_folder_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top|end"
+                            android:layout_margin="4dp"
+                            android:textSize="13sp"
+                            android:visibility="gone"
+                            tools:text="★" />
                     </FrameLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -234,13 +278,13 @@
                 android:paddingHorizontal="5dp"
                 android:paddingTop="3dp">
 
-                <!-- Top-Left: Real 3DS HOME Menu & Shell Theme/4x Settings corner button -->
+                <!-- Top-Left: Real 3DS HOME Menu Settings (Brightness, Themes, Shuffle, Badges, 8 Layouts, Shell) -->
                 <ImageButton
                     android:id="@+id/btn_3ds_home_settings"
                     android:layout_width="26dp"
                     android:layout_height="25dp"
                     android:background="@drawable/bg_3ds_top_applet_btn"
-                    android:contentDescription="@string/fold3ds_settings_title"
+                    android:contentDescription="@string/fold3ds_home_settings_title"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_palette"
@@ -317,7 +361,7 @@
                     android:layout_height="1dp"
                     android:layout_weight="1" />
 
-                <!-- Top-Right: Authentic 3DS [- / +] Icon Grid Zoom pair (1~4 rows) -->
+                <!-- Top-Right: Authentic 3DS [- / +] Icon Grid Zoom pair (all 6 levels: 1~6 rows!) -->
                 <TextView
                     android:id="@+id/btn_3ds_zoom_out"
                     android:layout_width="24dp"
@@ -346,6 +390,45 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Contextual Bar: Shown ONLY when inside a Folder OR while Moving an Icon -->
+            <LinearLayout
+                android:id="@+id/bar_folder_or_move"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:layout_marginHorizontal="6dp"
+                android:layout_marginTop="2dp"
+                android:background="@drawable/bg_fold3ds_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:id="@+id/text_context_bar_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#006A99"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    tools:text="📁 宝可梦系列 (4)" />
+
+                <TextView
+                    android:id="@+id/btn_context_bar_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="#DC2626"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    tools:text="← 返回主菜单" />
+            </LinearLayout>
+
             <!-- Authentic Nintendo 3DS Floating Selected Software Name Bubble -->
             <TextView
                 android:id="@+id/text_floating_title_pill"
@@ -364,7 +447,7 @@
                 android:textStyle="bold"
                 tools:text="精灵宝可梦 究极之日" />
 
-            <!-- Authentic Horizontal 3DS Home Icon Grid with 4-corner Cyan Brackets + Empty Slots -->
+            <!-- Authentic Horizontal 3DS Home Icon Grid (1~6 rows, Folders, Badges, Gift Boxes) -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/home_grid_recycler"
                 android:layout_width="match_parent"
@@ -419,6 +502,17 @@
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Shutter Flash Overlay for Y + D-Pad HOME Menu Screenshots -->
+    <View
+        android:id="@+id/view_shutter_flash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#FFFFFFFF"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
 
     <!-- ==================== SHARED 3DS CONSOLE SHELL OVERLAY ==================== -->
     <org.citra.citra_emu.fold3ds.Fold3DSShellView

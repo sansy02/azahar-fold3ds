@@ -16,8 +16,28 @@ import org.citra.citra_emu.model.Game
 sealed class Fold3DSHomeItem {
     abstract val stableId: String
 
-    data class GameTile(val game: Game, val isPinned: Boolean = false) : Fold3DSHomeItem() {
+    data class GameTile(
+        val game: Game,
+        val isPinned: Boolean = false,
+        val isGiftWrapped: Boolean = false
+    ) : Fold3DSHomeItem() {
         override val stableId: String = "game:${game.path}:${game.titleId}"
+    }
+
+    /** Authentic Nintendo 3DS HOME Menu folder showing 1st character + optional badge. */
+    data class FolderTile(
+        val folder: Fold3DSFolder,
+        val itemCount: Int
+    ) : Fold3DSHomeItem() {
+        override val stableId: String = folder.id
+    }
+
+    /** Collectible decorative 3DS Badge placed directly onto a HOME Menu slot. */
+    data class BadgeTile(
+        val placed: Fold3DSPlacedBadge,
+        val badge: Fold3DSBadge
+    ) : Fold3DSHomeItem() {
+        override val stableId: String = placed.instanceId
     }
 
     data class AppletTile(val kind: AppletKind) : Fold3DSHomeItem() {
