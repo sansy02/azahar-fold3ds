@@ -119,7 +119,9 @@ class Fold3DSSoundDialogFragment : DialogFragment() {
 
         binding.btnSoundClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.viewSoundVisualizer.onParakeetTapped = {
@@ -255,10 +257,31 @@ class Fold3DSSoundDialogFragment : DialogFragment() {
             applyLiveMusicParams()
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnSoundClose,
+            binding.btnSoundVisMode,
+            binding.btnPercDrum,
+            binding.btnPercTamb,
+            binding.btnPercClap,
+            binding.btnPercWood,
+            binding.tabSoundRecorder,
+            binding.tabSoundMusic,
+            binding.btnRecSlotPicker,
+            binding.btnRecFilterPicker,
+            binding.btnRecRecord,
+            binding.btnRecPlay,
+            binding.btnRecDelete,
+            binding.btnMusicPickFile,
+            binding.btnMusicPlayPause,
+            binding.btnMusicStop,
+            binding.btnSoundResetPitchSpeed
+        )
+
         updateVisModeLabel()
         updatePitchSpeedLabels()
         refreshRecorderUi()
-        switchTab(TAB_RECORDER)
+        switchTab(TAB_RECORDER, animate = false)
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun startVoiceRecording() {
@@ -406,11 +429,18 @@ class Fold3DSSoundDialogFragment : DialogFragment() {
         }
     }
 
-    private fun switchTab(tab: Int) {
+    private fun switchTab(tab: Int, animate: Boolean = true) {
+        val prevTab = activeTab
         activeTab = tab
         val isRec = tab == TAB_RECORDER
         binding.panelSoundRecorder.visibility = if (isRec) View.VISIBLE else View.GONE
         binding.panelSoundMusic.visibility = if (isRec) View.GONE else View.VISIBLE
+        if (animate && prevTab != tab) {
+            Fold3DSAnimationUtils.animatePanelReveal(
+                if (isRec) binding.panelSoundRecorder else binding.panelSoundMusic,
+                slideDir = if (tab > prevTab) 1 else -1
+            )
+        }
 
         binding.tabSoundRecorder.setBackgroundResource(
             if (isRec) R.drawable.bg_3ds_bottom_bar_btn_primary else R.drawable.bg_3ds_bottom_bar_btn_secondary

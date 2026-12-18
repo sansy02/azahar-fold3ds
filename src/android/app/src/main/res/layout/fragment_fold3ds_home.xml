@@ -248,6 +248,15 @@
                 android:textColor="#3B5570"
                 android:textSize="9sp" />
         </LinearLayout>
+
+        <!-- Authentic Nintendo 3DS Luminous Concentric Software Launch Wave Overlay -->
+        <org.citra.citra_emu.fold3ds.Fold3DSLaunchWaveView
+            android:id="@+id/view_launch_wave"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- ==================== 3DS BOTTOM SCREEN (1:1 Authentic 3DS HOME Menu) ==================== -->

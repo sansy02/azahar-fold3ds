@@ -68,7 +68,9 @@ class Fold3DSNotificationsDialogFragment : DialogFragment() {
 
         binding.btnNoticesClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.btnNoticesReadAll.setOnClickListener {
@@ -83,8 +85,18 @@ class Fold3DSNotificationsDialogFragment : DialogFragment() {
         binding.tabNoticeSteps.setOnClickListener { selectFilter(Fold3DSNotificationsStore.Category.PEDOMETER) }
         binding.tabNoticeSoft.setOnClickListener { selectFilter(Fold3DSNotificationsStore.Category.SOFTWARE) }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnNoticesReadAll,
+            binding.btnNoticesClose,
+            binding.tabNoticeAll,
+            binding.tabNoticeSys,
+            binding.tabNoticeSteps,
+            binding.tabNoticeSoft
+        )
+
         refreshTabsUi()
         refreshList()
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun selectFilter(cat: Fold3DSNotificationsStore.Category?) {
@@ -92,6 +104,7 @@ class Fold3DSNotificationsDialogFragment : DialogFragment() {
         activeFilter = cat
         refreshTabsUi()
         refreshList()
+        Fold3DSAnimationUtils.animatePanelReveal(binding.noticesListContainer, slideDir = 1)
     }
 
     private fun refreshTabsUi() {

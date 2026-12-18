@@ -5,8 +5,10 @@
 package org.citra.citra_emu.fold3ds
 
 import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.Context
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -109,12 +111,21 @@ class Fold3DSHomeAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private var giftHopAnimator: ObjectAnimator? = null
+        private var cursorPulseAnimator: ObjectAnimator? = null
+        private var moveWiggleAnimator: ObjectAnimator? = null
 
         fun stopAnimations() {
             giftHopAnimator?.cancel()
             giftHopAnimator = null
+            cursorPulseAnimator?.cancel()
+            cursorPulseAnimator = null
+            moveWiggleAnimator?.cancel()
+            moveWiggleAnimator = null
             binding.tileCard.translationY = 0f
             binding.tileCard.rotation = 0f
+            binding.tileSelectionRing.scaleX = 1f
+            binding.tileSelectionRing.scaleY = 1f
+            binding.tileSelectionRing.alpha = 1f
         }
 
         fun bind(item: Fold3DSHomeItem, isSelected: Boolean) {
@@ -135,9 +146,40 @@ class Fold3DSHomeAdapter(
             val isMoving = movingStableId != null && movingStableId == item.stableId
             if (isSelected || isMoving) {
                 binding.tileSelectionRing.setBackgroundResource(R.drawable.bg_3ds_cursor_brackets)
+                // Iconic Nintendo 3DS gentle breathing cyan 4-corner cursor!
+                val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, 0.985f, 1.032f)
+                val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.985f, 1.032f)
+                val al = PropertyValuesHolder.ofFloat(View.ALPHA, 0.78f, 1.0f)
+                cursorPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
+                    binding.tileSelectionRing,
+                    sx,
+                    sy,
+                    al
+                ).apply {
+                    duration = 780L
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = AccelerateDecelerateInterpolator()
+                    start()
+                }
                 if (item !is Fold3DSHomeItem.EmptySlotTile) {
                     val scale = if (isMoving) 1.10f else 1.05f
                     binding.tileCard.animate().scaleX(scale).scaleY(scale).setDuration(110).start()
+                }
+                if (isMoving) {
+                    // Authentic Nintendo 3DS lifted-icon playful hover wiggle while moving!
+                    moveWiggleAnimator = ObjectAnimator.ofFloat(
+                        binding.tileCard,
+                        View.ROTATION,
+                        -2.6f,
+                        2.6f
+                    ).apply {
+                        duration = 260L
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        interpolator = AccelerateDecelerateInterpolator()
+                        start()
+                    }
                 }
             } else {
                 binding.tileSelectionRing.background = null
@@ -185,6 +227,7 @@ class Fold3DSHomeAdapter(
             binding.root.setOnClickListener {
                 val pos = bindingAdapterPosition
                 if (pos != RecyclerView.NO_POSITION) {
+                    Fold3DSAnimationUtils.popView(binding.tileCard, startScale = 0.90f, durationMs = 170L)
                     onTileClick(pos, items[pos], binding.tileCard)
                 }
             }

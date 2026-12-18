@@ -87,7 +87,9 @@ class Fold3DSGameNotesDialogFragment : DialogFragment() {
 
         binding.btnNotesClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.btnNotesPrevPage.setOnClickListener {
@@ -197,9 +199,25 @@ class Fold3DSGameNotesDialogFragment : DialogFragment() {
             ).show()
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnNotesPrevPage,
+            binding.btnNotesPagePicker,
+            binding.btnNotesNextPage,
+            binding.btnNotesClose,
+            binding.btnPenBlack,
+            binding.btnPenRed,
+            binding.btnPenBlue,
+            binding.btnPenEraser,
+            binding.btnPenSize,
+            binding.btnNotesUndo,
+            binding.btnNotesClear,
+            binding.btnNotesExport
+        )
+
         applyBrushSize()
         updatePaletteSelectionUi()
         loadPage(currentPage, animatedDir = 0)
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun switchToPage(targetPage: Int, slideDir: Int) {

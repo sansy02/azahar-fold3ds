@@ -69,7 +69,9 @@ class Fold3DSFriendsDialogFragment : DialogFragment() {
 
         binding.btnFriendsClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.btnFriendsAdd.setOnClickListener {
@@ -120,9 +122,18 @@ class Fold3DSFriendsDialogFragment : DialogFragment() {
             }
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnFriendsAdd,
+            binding.btnFriendsClose,
+            binding.btnMyAvatar,
+            binding.btnMyOnlineToggle,
+            binding.btnOpenNetplayRooms
+        )
+
         refreshMyCard()
         refreshFriendsAndRoomsList()
         fetchPublicRoomsCountAsync()
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun refreshMyCard() {

@@ -87,7 +87,9 @@ class Fold3DSActivityLogDialogFragment : DialogFragment() {
 
         binding.btnActivityClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.tabActivityDaily.setOnClickListener { switchTab(TAB_DAILY) }
@@ -134,8 +136,22 @@ class Fold3DSActivityLogDialogFragment : DialogFragment() {
             binding.textChartSelectedDetail.text = "${bar.fullLabel}  ·  ${bar.formattedValue}"
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnActivityClose,
+            binding.tabActivityDaily,
+            binding.tabActivityLibrary,
+            binding.btnMetricSteps,
+            binding.btnMetricPlay,
+            binding.btnRange7d,
+            binding.btnRange30d,
+            binding.btnSortPlaytime,
+            binding.btnSortLaunches,
+            binding.btnSortRecent
+        )
+
         refreshSummaryHeader()
-        switchTab(TAB_DAILY)
+        switchTab(TAB_DAILY, animate = false)
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun refreshSummaryHeader() {
@@ -149,11 +165,18 @@ class Fold3DSActivityLogDialogFragment : DialogFragment() {
         binding.textStatTitles.text = softwareCount.toString()
     }
 
-    private fun switchTab(tab: Int) {
+    private fun switchTab(tab: Int, animate: Boolean = true) {
+        val prevTab = activeTab
         activeTab = tab
         val isDaily = tab == TAB_DAILY
         binding.panelActivityDaily.visibility = if (isDaily) View.VISIBLE else View.GONE
         binding.panelActivityLibrary.visibility = if (isDaily) View.GONE else View.VISIBLE
+        if (animate && prevTab != tab) {
+            Fold3DSAnimationUtils.animatePanelReveal(
+                if (isDaily) binding.panelActivityDaily else binding.panelActivityLibrary,
+                slideDir = if (tab > prevTab) 1 else -1
+            )
+        }
 
         binding.tabActivityDaily.setBackgroundResource(
             if (isDaily) R.drawable.bg_3ds_bottom_bar_btn_primary else R.drawable.bg_3ds_bottom_bar_btn_secondary

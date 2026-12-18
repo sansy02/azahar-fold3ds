@@ -134,6 +134,19 @@ class Fold3DSBottomOverlayController(
             callbacks.onOpenActivityLog()
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.overlayAppletNotes,
+            binding.overlayAppletFriends,
+            binding.overlayAppletNotices,
+            binding.overlayAppletBrowser,
+            binding.overlayAppletActivity,
+            binding.overlayResMinus,
+            binding.overlayResPlus,
+            binding.overlayBtnClose,
+            binding.overlayBottomLeftBtn,
+            binding.overlayBottomRightBtn
+        )
+
         applySkin()
     }
 
@@ -182,12 +195,17 @@ class Fold3DSBottomOverlayController(
             Fold3DSSoundEffects.playHomeOpen(context)
             val root = binding.root
             root.alpha = 0f
+            root.scaleX = 0.94f
+            root.scaleY = 0.94f
             root.translationY = 16f
             root.visibility = View.VISIBLE
             root.animate()
                 .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
                 .translationY(0f)
-                .setDuration(140L)
+                .setDuration(190L)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.1f))
                 .start()
             callbacks.onOverlayVisibilityChanged(true)
         }

@@ -92,7 +92,9 @@ class Fold3DSSystemSettingsDialogFragment : DialogFragment() {
 
         binding.btnSyssetClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.panelSysInternet.setOnClickListener {
@@ -121,7 +123,29 @@ class Fold3DSSystemSettingsDialogFragment : DialogFragment() {
             showOtherSettingsPanel()
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnSyssetClose,
+            binding.panelSysInternet,
+            binding.panelSysParental,
+            binding.panelSysData,
+            binding.panelSysShell,
+            binding.panelSysOther,
+            downScale = 0.94f
+        )
+
         refreshVersionBanner()
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
+        Fold3DSAnimationUtils.animateWakeStagger(
+            listOf(
+                binding.panelSysInternet,
+                binding.panelSysParental,
+                binding.panelSysData,
+                binding.panelSysShell,
+                binding.panelSysOther
+            ),
+            baseDelayMs = 60L,
+            stepDelayMs = 36L
+        )
     }
 
     private fun stylePanel(v: View, startHex: String, endHex: String, dp: Float) {
@@ -144,7 +168,7 @@ class Fold3DSSystemSettingsDialogFragment : DialogFragment() {
         val nick = Fold3DSFriendsStore.getMyNickname()
         val scale = Fold3DSPreferences.getHomeMenuResolutionScale(requireContext())
         binding.textSyssetVersion.text =
-            "Ver. 11.17.0-50C · Fold3DS v0.9 · $nick · ${scale}×"
+            "Ver. 11.17.0-50C · Fold3DS v0.9.1 · $nick · ${scale}×"
     }
 
     // ==================== PANEL 1: INTERNET & NETPLAY ====================

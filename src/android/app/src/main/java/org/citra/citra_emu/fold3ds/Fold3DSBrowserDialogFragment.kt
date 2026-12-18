@@ -132,7 +132,9 @@ class Fold3DSBrowserDialogFragment : DialogFragment() {
 
         binding.btnBrowserClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
         binding.btnBrowserHome.setOnClickListener {
             Fold3DSSoundEffects.playCursorMove(ctx)
@@ -194,6 +196,17 @@ class Fold3DSBrowserDialogFragment : DialogFragment() {
             }
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnBrowserBack,
+            binding.btnBrowserForward,
+            binding.btnBrowserHome,
+            binding.btnBrowserBookmarkToggle,
+            binding.btnBrowserGo,
+            binding.btnBrowserBreakout,
+            binding.btnBrowserClose,
+            binding.textRhythmPad
+        )
+
         renderBookmarksList()
         val initialUrl = arguments?.getString(ARG_INITIAL_URL)?.trim().orEmpty()
         if (initialUrl.startsWith("http://", ignoreCase = true) ||
@@ -203,13 +216,24 @@ class Fold3DSBrowserDialogFragment : DialogFragment() {
         } else {
             showMode(MODE_HOME)
         }
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     private fun showMode(newMode: Int) {
+        val prevMode = mode
         mode = newMode
+        val slideDir = if (newMode >= prevMode) 1 else -1
         binding.browserHomeContainer.visibility = if (mode == MODE_HOME) View.VISIBLE else View.GONE
         binding.browserWebview.visibility = if (mode == MODE_WEB) View.VISIBLE else View.GONE
         binding.browserBreakoutView.visibility = if (mode == MODE_BREAKOUT) View.VISIBLE else View.GONE
+        if (prevMode != newMode) {
+            val activeView = when (mode) {
+                MODE_WEB -> binding.browserWebview
+                MODE_BREAKOUT -> binding.browserBreakoutView
+                else -> binding.browserHomeContainer
+            }
+            Fold3DSAnimationUtils.animatePanelReveal(activeView, slideDir)
+        }
         if (mode != MODE_BREAKOUT) {
             binding.browserBreakoutView.stopGame()
         }

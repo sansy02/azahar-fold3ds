@@ -107,6 +107,8 @@ class Fold3DSHomeFragment : Fragment() {
     private var lastLaunchElapsedMs: Long = 0L
     private var lastStickMoveMs: Long = 0L
     private var cachedDriverName: String = ""
+    private var lastBannerStableId: String? = null
+    private var hasPlayedWakeAnim: Boolean = false
 
     // Y + D-Pad native HOME Menu screenshot chord state & L + R Quick Camera chord state
     private var isButtonYHeld: Boolean = false
@@ -287,6 +289,10 @@ class Fold3DSHomeFragment : Fragment() {
         }
 
         rebuildHomeTiles()
+        if (!hasPlayedWakeAnim) {
+            hasPlayedWakeAnim = true
+            playConsoleWakeAnimation()
+        }
     }
 
     override fun onStart() {
@@ -339,6 +345,7 @@ class Fold3DSHomeFragment : Fragment() {
         lrComboConsumed = false
         micBlowDetector?.stop()
         Fold3DSPedometer.stop()
+        _binding?.viewLaunchWave?.cancelBurst()
         _binding?.fold3dsHomeShell?.releaseAllInputs()
         super.onPause()
     }
@@ -669,6 +676,20 @@ class Fold3DSHomeFragment : Fragment() {
         // Top-right 1~6 row zoom pair
         binding.btn3dsZoomOut.setOnClickListener { adjustGridZoom(deltaRows = 1) }
         binding.btn3dsZoomIn.setOnClickListener { adjustGridZoom(deltaRows = -1) }
+
+        // Authentic Nintendo 3DS squishy jelly tap animations on all chrome controls
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btn3dsHomeSettings,
+            binding.btn3dsAppletNotes,
+            binding.btn3dsAppletFriends,
+            binding.btn3dsAppletNotices,
+            binding.btn3dsAppletBrowser,
+            binding.btn3dsAppletActivity,
+            binding.btn3dsZoomOut,
+            binding.btn3dsZoomIn,
+            binding.buttonTileOptions,
+            binding.buttonTileLaunch
+        )
 
         // Contextual Folder / Move bar action button
         binding.btnContextBarAction.setOnClickListener {
@@ -1006,6 +1027,8 @@ class Fold3DSHomeFragment : Fragment() {
         if (_binding == null || !isAdded) return
         val item = adapter.getSelectedItem() ?: return
         val ctx = requireContext()
+        val itemChanged = lastBannerStableId != null && lastBannerStableId != item.stableId
+        lastBannerStableId = item.stableId
 
         Fold3DSHomeAdapter.bindTileVisuals(
             context = ctx,
@@ -1017,6 +1040,15 @@ class Fold3DSHomeFragment : Fragment() {
             folderBadgeView = binding.textBannerFolderBadge,
             tileSizePx = (82f * resources.displayMetrics.density).toInt()
         )
+        if (itemChanged) {
+            Fold3DSAnimationUtils.animateTopBannerSwap(
+                iconCard = binding.bannerIconCard,
+                titleView = binding.textBannerTitle,
+                subtitleView = binding.textBannerSubtitle,
+                animateCardRotation = !isSpinPhysicsActive
+            )
+            Fold3DSAnimationUtils.popView(binding.textFloatingTitlePill, startScale = 0.93f, durationMs = 155L)
+        }
 
         val defaultScale = Fold3DSPreferences.getHomeMenuResolutionScale(ctx)
 
@@ -1249,12 +1281,69 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun launchGame(game: Game) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastLaunchElapsedMs < 900L) return
+        lastLaunchElapsedMs = now
         val prefs = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
         prefs.edit {
             putLong(game.keyLastPlayedTime, System.currentTimeMillis())
         }
-        val action = HomeNavigationDirections.actionGlobalEmulationActivity(game)
-        findNavController().navigate(action)
+        val b = _binding
+        if (b == null || !isAdded) {
+            val action = HomeNavigationDirections.actionGlobalEmulationActivity(game)
+            findNavController().navigate(action)
+            return
+        }
+        // Authentic Nintendo 3DS luminous concentric launch wave & icon pop!
+        Fold3DSAnimationUtils.popView(b.bannerIconCard, startScale = 0.88f, durationMs = 200L)
+        b.viewLaunchWave.playLaunchBurst {
+            if (isAdded) {
+                try {
+                    val action = HomeNavigationDirections.actionGlobalEmulationActivity(game)
+                    findNavController().navigate(action)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    /** Authentic Nintendo 3DS dual-screen console wake choreography on app open. */
+    private fun playConsoleWakeAnimation() {
+        val b = _binding ?: return
+        b.topBannerStage.alpha = 0f
+        b.topBannerStage.scaleX = 0.93f
+        b.topBannerStage.scaleY = 0.93f
+        b.topBannerStage.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(260L)
+            .setInterpolator(OvershootInterpolator(1.08f))
+            .start()
+
+        Fold3DSAnimationUtils.animateWakeStagger(
+            listOf(
+                b.btn3dsHomeSettings,
+                b.btn3dsAppletNotes,
+                b.btn3dsAppletFriends,
+                b.btn3dsAppletNotices,
+                b.btn3dsAppletBrowser,
+                b.btn3dsAppletActivity,
+                b.btn3dsZoomOut,
+                b.btn3dsZoomIn
+            ),
+            baseDelayMs = 40L,
+            stepDelayMs = 26L
+        )
+
+        b.homeGridRecycler.alpha = 0f
+        b.homeGridRecycler.translationY = 14f * resources.displayMetrics.density
+        b.homeGridRecycler.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(85L)
+            .setDuration(240L)
+            .start()
     }
 
     private fun openSystemFilesApplet() {
@@ -2089,17 +2178,20 @@ class Fold3DSHomeFragment : Fragment() {
     // ==================== TOP 5 MULTITASKING APPLETS & 5-PANEL SYSTEM SETTINGS ====================
 
     private fun openGameNotesApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSGameNotesDialogFragment.TAG) != null) return
         Fold3DSLiveGameSnapshot.clear()
         Fold3DSGameNotesDialogFragment.newInstance()
             .show(parentFragmentManager, Fold3DSGameNotesDialogFragment.TAG)
     }
 
     private fun openFriendsApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSFriendsDialogFragment.TAG) != null) return
         Fold3DSFriendsDialogFragment()
             .show(parentFragmentManager, Fold3DSFriendsDialogFragment.TAG)
     }
 
     private fun openNotificationsApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSNotificationsDialogFragment.TAG) != null) return
         val dlg = Fold3DSNotificationsDialogFragment().apply {
             onUnreadChangedCallback = {
                 if (isAdded && _binding != null) refreshUnreadNotificationDot()
@@ -2109,11 +2201,13 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun openBrowserApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSBrowserDialogFragment.TAG) != null) return
         Fold3DSBrowserDialogFragment()
             .show(parentFragmentManager, Fold3DSBrowserDialogFragment.TAG)
     }
 
     private fun openActivityLogApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSActivityLogDialogFragment.TAG) != null) return
         Fold3DSActivityLogDialogFragment()
             .show(parentFragmentManager, Fold3DSActivityLogDialogFragment.TAG)
     }
@@ -2158,6 +2252,7 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun openSystemSettingsHub() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSSystemSettingsDialogFragment.TAG) != null) return
         val dlg = Fold3DSSystemSettingsDialogFragment().apply {
             hostCallbacks = object : Fold3DSSystemSettingsDialogFragment.HostCallbacks {
                 override fun onOpenGameFolders() {
@@ -2232,6 +2327,7 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun openFold3DSSettings() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSSettingsDialogFragment.TAG) != null) return
         val dialog = Fold3DSSettingsDialogFragment().apply {
             onSettingsChanged = {
                 if (isAdded && _binding != null) {

@@ -2009,15 +2009,18 @@ class EmulationFragment :
                 }
 
                 override fun onOpenGameNotes() {
+                    if (parentFragmentManager.findFragmentByTag(Fold3DSGameNotesDialogFragment.TAG) != null) return
                     openInGameNotesWithLiveSnapshot()
                 }
 
                 override fun onOpenFriends() {
+                    if (parentFragmentManager.findFragmentByTag(Fold3DSFriendsDialogFragment.TAG) != null) return
                     Fold3DSFriendsDialogFragment()
                         .show(parentFragmentManager, Fold3DSFriendsDialogFragment.TAG)
                 }
 
                 override fun onOpenNotifications() {
+                    if (parentFragmentManager.findFragmentByTag(Fold3DSNotificationsDialogFragment.TAG) != null) return
                     val dlg = Fold3DSNotificationsDialogFragment().apply {
                         onUnreadChangedCallback = {
                             bottomOverlayController?.refreshUnreadNoticeDot()
@@ -2027,11 +2030,13 @@ class EmulationFragment :
                 }
 
                 override fun onOpenBrowser() {
+                    if (parentFragmentManager.findFragmentByTag(Fold3DSBrowserDialogFragment.TAG) != null) return
                     Fold3DSBrowserDialogFragment()
                         .show(parentFragmentManager, Fold3DSBrowserDialogFragment.TAG)
                 }
 
                 override fun onOpenActivityLog() {
+                    if (parentFragmentManager.findFragmentByTag(Fold3DSActivityLogDialogFragment.TAG) != null) return
                     Fold3DSActivityLogStore.onGameSessionPauseOrStop(requireContext(), clearActive = false)
                     Fold3DSActivityLogDialogFragment()
                         .show(parentFragmentManager, Fold3DSActivityLogDialogFragment.TAG)

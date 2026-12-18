@@ -190,7 +190,9 @@ class Fold3DSCameraDialogFragment : DialogFragment() {
 
         binding.btnCamClose.setOnClickListener {
             Fold3DSSoundEffects.playHomeClose(ctx)
-            dismiss()
+            Fold3DSAnimationUtils.animateDialogExit(binding.root) {
+                if (isAdded) dismissAllowingStateLoss()
+            }
         }
 
         binding.btnCamGrantPerm.setOnClickListener {
@@ -297,8 +299,22 @@ class Fold3DSCameraDialogFragment : DialogFragment() {
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
 
+        Fold3DSAnimationUtils.attachJellyPress(
+            binding.btnCamClose,
+            binding.btnCamQrMode,
+            binding.btnCamSwitch,
+            binding.btnCamFilter,
+            binding.btnCamDraw,
+            binding.btnCamSticker,
+            binding.btnCamUndo,
+            binding.btnCamClear,
+            binding.btnCamScanGallery,
+            binding.btnCamShutter
+        )
+
         applyCreativeModeVisuals()
         refreshControlsUi()
+        Fold3DSAnimationUtils.animateDialogEnter(binding.root)
     }
 
     override fun onResume() {

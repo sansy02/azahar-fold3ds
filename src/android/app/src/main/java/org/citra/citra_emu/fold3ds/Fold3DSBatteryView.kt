@@ -4,6 +4,7 @@
 
 package org.citra.citra_emu.fold3ds
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +12,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 
 /**
  * Authentic miniature Nintendo 3DS 4-segment battery indicator for the Top Screen status bar.
@@ -34,6 +36,7 @@ class Fold3DSBatteryView @JvmOverloads constructor(
         set(value) {
             if (field != value) {
                 field = value
+                updateChargingAnimator()
                 invalidate()
             }
         }
@@ -49,6 +52,38 @@ class Fold3DSBatteryView @JvmOverloads constructor(
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tempRect = RectF()
+    private var chargePulseAlpha: Float = 1f
+    private var chargeAnimator: ValueAnimator? = null
+
+    private fun updateChargingAnimator() {
+        chargeAnimator?.cancel()
+        chargeAnimator = null
+        chargePulseAlpha = 1f
+        if (isCharging && isAttachedToWindow) {
+            chargeAnimator = ValueAnimator.ofFloat(0.45f, 1.0f).apply {
+                duration = 950L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener {
+                    chargePulseAlpha = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateChargingAnimator()
+    }
+
+    override fun onDetachedFromWindow() {
+        chargeAnimator?.cancel()
+        chargeAnimator = null
+        super.onDetachedFromWindow()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -96,6 +131,11 @@ class Fold3DSBatteryView @JvmOverloads constructor(
 
         for (i in 0 until 4) {
             barPaint.color = if (i < barsLit) activeColor else dimColor
+            if (isCharging && i < barsLit) {
+                barPaint.alpha = (chargePulseAlpha * 255f).toInt().coerceIn(90, 255)
+            } else {
+                barPaint.alpha = 255
+            }
             val left = innerPad + i * (barW + gap)
             tempRect.set(left, innerPad, left + barW, h - innerPad)
             canvas.drawRoundRect(tempRect, 0.8f * dp, 0.8f * dp, barPaint)
