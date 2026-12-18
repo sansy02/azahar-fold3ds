@@ -108,9 +108,12 @@ class Fold3DSHomeFragment : Fragment() {
     private var lastStickMoveMs: Long = 0L
     private var cachedDriverName: String = ""
 
-    // Y + D-Pad native HOME Menu screenshot chord state
+    // Y + D-Pad native HOME Menu screenshot chord state & L + R Quick Camera chord state
     private var isButtonYHeld: Boolean = false
     private var yComboConsumed: Boolean = false
+    private var isTriggerLHeld: Boolean = false
+    private var isTriggerRHeld: Boolean = false
+    private var lrComboConsumed: Boolean = false
 
     // Pedometer & Play Coins alternating pill
     private var todaySteps: Int = 0
@@ -329,6 +332,11 @@ class Fold3DSHomeFragment : Fragment() {
         statusHandler.removeCallbacks(pillFlipUpdater)
         spinHandler.removeCallbacks(spinFrameRunnable)
         isSpinPhysicsActive = false
+        isButtonYHeld = false
+        yComboConsumed = false
+        isTriggerLHeld = false
+        isTriggerRHeld = false
+        lrComboConsumed = false
         micBlowDetector?.stop()
         Fold3DSPedometer.stop()
         _binding?.fold3dsHomeShell?.releaseAllInputs()
@@ -367,6 +375,40 @@ class Fold3DSHomeFragment : Fragment() {
         shell.inputListener = object : Fold3DSShellView.ShellInputListener {
             override fun onButtonChanged(buttonType: Int, pressed: Boolean) {
                 val ctx = context ?: return
+
+                // Authentic Nintendo 3DS shortcut: pressing L + R together on HOME launches Quick Camera!
+                if (buttonType == NativeLibrary.ButtonType.TRIGGER_L ||
+                    buttonType == NativeLibrary.ButtonType.TRIGGER_R
+                ) {
+                    if (pressed) {
+                        if (buttonType == NativeLibrary.ButtonType.TRIGGER_L) {
+                            isTriggerLHeld = true
+                        } else {
+                            isTriggerRHeld = true
+                        }
+                        if (isTriggerLHeld && isTriggerRHeld && !lrComboConsumed) {
+                            lrComboConsumed = true
+                            triggerQuickCameraFromLR()
+                        }
+                    } else {
+                        val wasCombo = lrComboConsumed
+                        if (buttonType == NativeLibrary.ButtonType.TRIGGER_L) {
+                            isTriggerLHeld = false
+                        } else {
+                            isTriggerRHeld = false
+                        }
+                        if (!isTriggerLHeld && !isTriggerRHeld) {
+                            lrComboConsumed = false
+                        }
+                        if (!wasCombo) {
+                            moveGridSelection(
+                                dRow = 0,
+                                dCol = if (buttonType == NativeLibrary.ButtonType.TRIGGER_L) -3 else 3
+                            )
+                        }
+                    }
+                    return
+                }
 
                 // Track Y button chord for official 3DS HOME Menu Screenshots (Y + Up/Down/Right)
                 if (buttonType == NativeLibrary.ButtonType.BUTTON_Y) {
@@ -415,8 +457,6 @@ class Fold3DSHomeFragment : Fragment() {
                     NativeLibrary.ButtonType.BUTTON_A -> activateSelectedItem()
                     NativeLibrary.ButtonType.BUTTON_B -> handleBackOrJumpHome()
                     NativeLibrary.ButtonType.BUTTON_X -> cycleGridZoom()
-                    NativeLibrary.ButtonType.TRIGGER_L -> moveGridSelection(dRow = 0, dCol = -3)
-                    NativeLibrary.ButtonType.TRIGGER_R -> moveGridSelection(dRow = 0, dCol = 3)
                     NativeLibrary.ButtonType.BUTTON_SELECT -> {
                         Fold3DSSoundEffects.playCursorMove(ctx)
                         showHomeMenuSettingsSheet()
@@ -887,9 +927,11 @@ class Fold3DSHomeFragment : Fragment() {
                 }
             }
 
-            // Core native console software applets (System Settings 5-Panel Hub + Data/Shell tools)
+            // Core native console software applets (System Settings, Camera, Sound + Data/Shell tools)
             val coreApplets = listOf(
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS),
+                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.CAMERA_3DS),
+                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SOUND_3DS),
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS),
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES),
                 Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS),
@@ -1273,6 +1315,8 @@ class Fold3DSHomeFragment : Fragment() {
                     R.id.action_fold3dsHomeFragment_to_gamesFragment
                 )
             }
+            Fold3DSHomeItem.AppletKind.CAMERA_3DS -> openCameraApplet()
+            Fold3DSHomeItem.AppletKind.SOUND_3DS -> openSoundApplet()
         }
     }
 
@@ -1995,6 +2039,8 @@ class Fold3DSHomeFragment : Fragment() {
                 rebuildHomeTiles()
             },
             getString(R.string.fold3ds_sysset_title) to { openSystemSettingsHub() },
+            getString(R.string.fold3ds_applet_camera) to { openCameraApplet() },
+            getString(R.string.fold3ds_applet_sound) to { openSoundApplet() },
             getString(R.string.fold3ds_applet_azahar_settings) to {
                 SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
             },
@@ -2070,6 +2116,45 @@ class Fold3DSHomeFragment : Fragment() {
     private fun openActivityLogApplet() {
         Fold3DSActivityLogDialogFragment()
             .show(parentFragmentManager, Fold3DSActivityLogDialogFragment.TAG)
+    }
+
+    private fun triggerQuickCameraFromLR() {
+        if (_binding == null || !isAdded) return
+        val ctx = requireContext()
+        Fold3DSSoundEffects.playShutter(ctx)
+        binding.fold3dsHomeShell.haptics.playUiConfirm()
+        binding.viewShutterFlash.visibility = View.VISIBLE
+        binding.viewShutterFlash.alpha = 0.65f
+        binding.viewShutterFlash.animate()
+            .alpha(0f)
+            .setDuration(180L)
+            .withEndAction {
+                if (_binding != null) binding.viewShutterFlash.visibility = View.GONE
+            }
+            .start()
+        openCameraApplet()
+    }
+
+    private fun openCameraApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSCameraDialogFragment.TAG) != null) return
+        val dlg = Fold3DSCameraDialogFragment().apply {
+            onPhotoOrQrEventCallback = {
+                if (isAdded && _binding != null) refreshUnreadNotificationDot()
+            }
+            onOpenUrlInBrowserCallback = { url ->
+                if (isAdded) {
+                    Fold3DSBrowserDialogFragment.newInstance(url)
+                        .show(parentFragmentManager, Fold3DSBrowserDialogFragment.TAG)
+                }
+            }
+        }
+        dlg.show(parentFragmentManager, Fold3DSCameraDialogFragment.TAG)
+    }
+
+    private fun openSoundApplet() {
+        if (parentFragmentManager.findFragmentByTag(Fold3DSSoundDialogFragment.TAG) != null) return
+        Fold3DSSoundDialogFragment()
+            .show(parentFragmentManager, Fold3DSSoundDialogFragment.TAG)
     }
 
     private fun openSystemSettingsHub() {

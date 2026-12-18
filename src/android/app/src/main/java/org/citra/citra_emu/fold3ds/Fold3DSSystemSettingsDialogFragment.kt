@@ -144,7 +144,7 @@ class Fold3DSSystemSettingsDialogFragment : DialogFragment() {
         val nick = Fold3DSFriendsStore.getMyNickname()
         val scale = Fold3DSPreferences.getHomeMenuResolutionScale(requireContext())
         binding.textSyssetVersion.text =
-            "Ver. 11.17.0-50C · Fold3DS v0.8 · $nick · ${scale}×"
+            "Ver. 11.17.0-50C · Fold3DS v0.9 · $nick · ${scale}×"
     }
 
     // ==================== PANEL 1: INTERNET & NETPLAY ====================

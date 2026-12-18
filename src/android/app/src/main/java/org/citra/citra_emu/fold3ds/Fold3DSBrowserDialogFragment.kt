@@ -195,7 +195,14 @@ class Fold3DSBrowserDialogFragment : DialogFragment() {
         }
 
         renderBookmarksList()
-        showMode(MODE_HOME)
+        val initialUrl = arguments?.getString(ARG_INITIAL_URL)?.trim().orEmpty()
+        if (initialUrl.startsWith("http://", ignoreCase = true) ||
+            initialUrl.startsWith("https://", ignoreCase = true)
+        ) {
+            openUrl(initialUrl)
+        } else {
+            showMode(MODE_HOME)
+        }
     }
 
     private fun showMode(newMode: Int) {
@@ -417,9 +424,17 @@ class Fold3DSBrowserDialogFragment : DialogFragment() {
 
     companion object {
         const val TAG = "Fold3DSBrowserDialog"
+        private const val ARG_INITIAL_URL = "initial_url"
         private const val KEY_BOOKMARKS = "fold3ds_browser_bookmarks_v1"
         private const val MODE_HOME = 0
         private const val MODE_WEB = 1
         private const val MODE_BREAKOUT = 2
+
+        fun newInstance(initialUrl: String? = null): Fold3DSBrowserDialogFragment =
+            Fold3DSBrowserDialogFragment().apply {
+                if (!initialUrl.isNullOrBlank()) {
+                    arguments = Bundle().apply { putString(ARG_INITIAL_URL, initialUrl) }
+                }
+            }
     }
 }

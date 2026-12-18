@@ -48,6 +48,11 @@ object Fold3DSSoundEffects {
     @Volatile private var idShutter: Int = 0
     @Volatile private var idFolderOpen: Int = 0
     @Volatile private var idFolderClose: Int = 0
+    @Volatile private var idDrum: Int = 0
+    @Volatile private var idTambourine: Int = 0
+    @Volatile private var idClap: Int = 0
+    @Volatile private var idWoodblock: Int = 0
+    @Volatile private var idParakeet: Int = 0
 
     fun ensureInitialized(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
@@ -79,6 +84,11 @@ object Fold3DSSoundEffects {
                 idShutter = loadSynth(pool, File(dir, "shutter.wav")) { synthesizeShutter() }
                 idFolderOpen = loadSynth(pool, File(dir, "folder_open.wav")) { synthesizeFolder(opening = true) }
                 idFolderClose = loadSynth(pool, File(dir, "folder_close.wav")) { synthesizeFolder(opening = false) }
+                idDrum = loadSynth(pool, File(dir, "perc_drum.wav")) { synthesizeDrum() }
+                idTambourine = loadSynth(pool, File(dir, "perc_tambourine.wav")) { synthesizeTambourine() }
+                idClap = loadSynth(pool, File(dir, "perc_clap.wav")) { synthesizeClap() }
+                idWoodblock = loadSynth(pool, File(dir, "perc_woodblock.wav")) { synthesizeWoodblock() }
+                idParakeet = loadSynth(pool, File(dir, "parakeet_chirp.wav")) { synthesizeParakeetChirp() }
             } catch (e: Throwable) {
                 Log.error("[Fold3DSSoundEffects] Init failed: ${e.message}")
             }
@@ -106,6 +116,16 @@ object Fold3DSSoundEffects {
 
     fun playFolderToggle(context: Context, opening: Boolean) =
         play(context, if (opening) idFolderOpen else idFolderClose, 0.46f)
+
+    fun playPercussionDrum(context: Context) = play(context, idDrum, 0.65f)
+
+    fun playPercussionTambourine(context: Context) = play(context, idTambourine, 0.56f)
+
+    fun playPercussionClap(context: Context) = play(context, idClap, 0.60f)
+
+    fun playPercussionWoodblock(context: Context) = play(context, idWoodblock, 0.60f)
+
+    fun playParakeetChirp(context: Context) = play(context, idParakeet, 0.58f)
 
     private fun play(context: Context, soundId: Int, volume: Float) {
         ensureInitialized(context)
@@ -356,6 +376,99 @@ object Fold3DSSoundEffects {
                 }
             }
             out[i] = toPcm16(sum * 0.54)
+        }
+        return out
+    }
+
+    /** Punchy 3DS Sound snare/tom drum hit. */
+    private fun synthesizeDrum(): ShortArray {
+        val n = (SAMPLE_RATE * 0.14).toInt()
+        val out = ShortArray(n)
+        var phase = 0.0
+        var seed = 0x1234ABCD
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val freq = 195.0 * exp(-t * 16.0) + 72.0
+            phase += TWO_PI * freq / SAMPLE_RATE
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val body = sin(phase) * exp(-t * 24.0) * 0.78
+            val snap = noise * exp(-t * 58.0) * 0.36
+            out[i] = toPcm16((body + snap) * 0.85)
+        }
+        return out
+    }
+
+    /** Bright shimmering 3DS Sound tambourine shake. */
+    private fun synthesizeTambourine(): ShortArray {
+        val n = (SAMPLE_RATE * 0.17).toInt()
+        val out = ShortArray(n)
+        var seed = 0x77771111
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val jingle = (sin(TWO_PI * 3850.0 * t) * 0.4 + sin(TWO_PI * 5240.0 * t) * 0.35 + noise * 0.55)
+            val env = exp(-t * 22.0) * (0.7 + 0.3 * sin(TWO_PI * 45.0 * t))
+            out[i] = toPcm16(jingle * env * 0.65)
+        }
+        return out
+    }
+
+    /** Crisp 3DS Sound hand clap. */
+    private fun synthesizeClap(): ShortArray {
+        val n = (SAMPLE_RATE * 0.15).toInt()
+        val out = ShortArray(n)
+        var seed = 0x99ABCDEF.toInt()
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed ushr 16) and 0xFFFF) / 32768.0 - 1.0
+            val burst = exp(-t * 110.0) +
+                (if (t >= 0.012) exp(-(t - 0.012) * 100.0) * 0.85 else 0.0) +
+                (if (t >= 0.024) exp(-(t - 0.024) * 38.0) * 0.78 else 0.0)
+            val bp = noise * (0.65 + 0.35 * sin(TWO_PI * 1400.0 * t))
+            out[i] = toPcm16(bp * burst * 0.65)
+        }
+        return out
+    }
+
+    /** Hollow resonant wooden block knock. */
+    private fun synthesizeWoodblock(): ShortArray {
+        val n = (SAMPLE_RATE * 0.095).toInt()
+        val out = ShortArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val wave = sin(TWO_PI * 845.0 * t) * 0.75 + sin(TWO_PI * 1690.0 * t) * 0.25
+            val env = (t / 0.002).coerceAtMost(1.0) * exp(-t * 48.0)
+            out[i] = toPcm16(wave * env * 0.85)
+        }
+        return out
+    }
+
+    /** Joyful Nintendo 3DS Sound green parakeet double chirp! */
+    private fun synthesizeParakeetChirp(): ShortArray {
+        val n = (SAMPLE_RATE * 0.24).toInt()
+        val out = ShortArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val chirp1 = if (t < 0.095) {
+                val p = t / 0.095
+                val f = 1480.0 + 1120.0 * sin(PI * p)
+                phase += TWO_PI * f / SAMPLE_RATE
+                sin(phase) * sin(PI * p)
+            } else {
+                0.0
+            }
+            val chirp2 = if (t in 0.115..0.22) {
+                val p = (t - 0.115) / 0.105
+                val f = 1720.0 + 1350.0 * p
+                sin(TWO_PI * f * (t - 0.115)) * sin(PI * p)
+            } else {
+                0.0
+            }
+            out[i] = toPcm16((chirp1 + chirp2) * 0.62)
         }
         return out
     }

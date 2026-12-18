@@ -120,6 +120,22 @@ sealed class Fold3DSHomeItem {
             badgeText = "LIST",
             bgStartColor = Color.parseColor("#64748B"),
             bgEndColor = Color.parseColor("#475569")
+        ),
+        CAMERA_3DS(
+            titleRes = R.string.fold3ds_applet_camera,
+            subtitleRes = R.string.fold3ds_applet_camera_desc,
+            iconRes = R.drawable.ic_camera,
+            badgeText = "L+R",
+            bgStartColor = Color.parseColor("#EC4899"),
+            bgEndColor = Color.parseColor("#BE185D")
+        ),
+        SOUND_3DS(
+            titleRes = R.string.fold3ds_applet_sound,
+            subtitleRes = R.string.fold3ds_applet_sound_desc,
+            iconRes = R.drawable.ic_audio,
+            badgeText = "SND",
+            bgStartColor = Color.parseColor("#22C55E"),
+            bgEndColor = Color.parseColor("#15803D")
         )
     }
 }
