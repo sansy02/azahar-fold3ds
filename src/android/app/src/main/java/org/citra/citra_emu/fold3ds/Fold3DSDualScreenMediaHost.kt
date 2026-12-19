@@ -171,6 +171,32 @@ class Fold3DSDualScreenMediaHost(
         }
     }
 
+    fun onHostPause() {
+        if (isCameraMounted) {
+            mainHandler.removeCallbacks(qrScanTick)
+            closeCamera()
+        }
+        if (isSoundMounted) {
+            Fold3DSSoundDspEngine.stopAll()
+            if (mediaPlayer?.isPlaying == true) {
+                try { mediaPlayer?.pause() } catch (_: Throwable) {}
+                isMusicPlaying = false
+                mainHandler.removeCallbacks(musicPulseTick)
+                soundMusicPlayBtn?.setText(R.string.fold3ds_sound_play_btn)
+            }
+        }
+    }
+
+    fun onHostResume() {
+        if (isCameraMounted) {
+            tryStartCamera()
+            if (qrScanMode) {
+                mainHandler.removeCallbacks(qrScanTick)
+                mainHandler.postDelayed(qrScanTick, 300L)
+            }
+        }
+    }
+
     fun teardownActive() {
         isCameraMounted = false
         mainHandler.removeCallbacks(qrScanTick)

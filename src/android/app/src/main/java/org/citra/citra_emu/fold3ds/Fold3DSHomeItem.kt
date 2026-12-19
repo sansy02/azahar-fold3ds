@@ -136,6 +136,86 @@ sealed class Fold3DSHomeItem {
             badgeText = "SND",
             bgStartColor = Color.parseColor("#22C55E"),
             bgEndColor = Color.parseColor("#15803D")
+        ),
+        GAME_CARD_SLOT(
+            titleRes = R.string.fold3ds_app_game_card,
+            subtitleRes = R.string.fold3ds_app_game_card_desc,
+            iconRes = R.drawable.ic_folder,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#F8FAFC"),
+            bgEndColor = Color.parseColor("#CBD5E1")
+        ),
+        HEALTH_SAFETY(
+            titleRes = R.string.fold3ds_app_health_safety,
+            subtitleRes = R.string.fold3ds_app_health_safety_desc,
+            iconRes = R.drawable.ic_info_outline,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#FDE047"),
+            bgEndColor = Color.parseColor("#EAB308")
+        ),
+        MII_MAKER(
+            titleRes = R.string.fold3ds_app_mii_maker,
+            subtitleRes = R.string.fold3ds_app_mii_maker_desc,
+            iconRes = R.drawable.ic_user,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#FFF7ED"),
+            bgEndColor = Color.parseColor("#FED7AA")
+        ),
+        MII_PLAZA(
+            titleRes = R.string.fold3ds_app_mii_plaza,
+            subtitleRes = R.string.fold3ds_app_mii_plaza_desc,
+            iconRes = R.drawable.ic_multiplayer,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#86EFAC"),
+            bgEndColor = Color.parseColor("#22C55E")
+        ),
+        AR_GAMES(
+            titleRes = R.string.fold3ds_app_ar_games,
+            subtitleRes = R.string.fold3ds_app_ar_games_desc,
+            iconRes = R.drawable.ic_camera,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#FCD34D"),
+            bgEndColor = Color.parseColor("#F59E0B")
+        ),
+        FACE_RAIDERS(
+            titleRes = R.string.fold3ds_app_face_raiders,
+            subtitleRes = R.string.fold3ds_app_face_raiders_desc,
+            iconRes = R.drawable.ic_controller,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#38BDF8"),
+            bgEndColor = Color.parseColor("#0284C7")
+        ),
+        ACTIVITY_LOG(
+            titleRes = R.string.fold3ds_activity_title,
+            subtitleRes = R.string.fold3ds_app_activity_log_desc,
+            iconRes = R.drawable.ic_stats,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#34D399"),
+            bgEndColor = Color.parseColor("#059669")
+        ),
+        DOWNLOAD_PLAY(
+            titleRes = R.string.fold3ds_app_download_play,
+            subtitleRes = R.string.fold3ds_app_download_play_desc,
+            iconRes = R.drawable.ic_network,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#4ADE80"),
+            bgEndColor = Color.parseColor("#16A34A")
+        ),
+        ESHOP(
+            titleRes = R.string.fold3ds_app_eshop,
+            subtitleRes = R.string.fold3ds_app_eshop_desc,
+            iconRes = R.drawable.ic_system_update,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#FB923C"),
+            bgEndColor = Color.parseColor("#EA580C")
+        ),
+        NINTENDO_ZONE(
+            titleRes = R.string.fold3ds_app_nintendo_zone,
+            subtitleRes = R.string.fold3ds_app_nintendo_zone_desc,
+            iconRes = R.drawable.ic_website,
+            badgeText = "",
+            bgStartColor = Color.parseColor("#38BDF8"),
+            bgEndColor = Color.parseColor("#0369A1")
         )
     }
 }

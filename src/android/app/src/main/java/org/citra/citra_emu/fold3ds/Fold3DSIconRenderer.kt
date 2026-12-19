@@ -69,6 +69,16 @@ object Fold3DSIconRenderer {
             Fold3DSHomeItem.AppletKind.GPU_DRIVER -> drawGpuChipIcon(c, s)
             Fold3DSHomeItem.AppletKind.SYSTEM_FILES_MANAGE -> drawSystemSettingsIcon(c, s)
             Fold3DSHomeItem.AppletKind.CLASSIC_LIST -> drawCartridgeIcon(c, s)
+            Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT -> drawEmptyGameCardSlotIcon(c, s)
+            Fold3DSHomeItem.AppletKind.HEALTH_SAFETY -> drawHealthSafetyIcon(c, s)
+            Fold3DSHomeItem.AppletKind.MII_MAKER -> drawMiiMakerIcon(c, s)
+            Fold3DSHomeItem.AppletKind.MII_PLAZA -> drawMiiPlazaIcon(c, s)
+            Fold3DSHomeItem.AppletKind.AR_GAMES -> drawArGamesIcon(c, s)
+            Fold3DSHomeItem.AppletKind.FACE_RAIDERS -> drawFaceRaidersIcon(c, s)
+            Fold3DSHomeItem.AppletKind.ACTIVITY_LOG -> drawActivityLogIcon(c, s)
+            Fold3DSHomeItem.AppletKind.DOWNLOAD_PLAY -> drawDownloadPlayIcon(c, s)
+            Fold3DSHomeItem.AppletKind.ESHOP -> drawEshopBagIcon(c, s)
+            Fold3DSHomeItem.AppletKind.NINTENDO_ZONE -> drawNintendoZoneIcon(c, s)
         }
         cache.put(key, bmp)
         return bmp
@@ -451,5 +461,233 @@ object Fold3DSIconRenderer {
         c.drawCircle(s * 0.50f, s * 0.50f, s * 0.13f, p)
         p.color = Color.WHITE
         c.drawCircle(s * 0.47f, s * 0.47f, s * 0.045f, p)
+    }
+
+    /** Authentic Nintendo 3DS Empty Game Card Slot (recessed notched white cartridge bay). */
+    private fun drawEmptyGameCardSlotIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FFFFFF"), Color.parseColor("#E2E8F0"), Color.parseColor("#94A3B8"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val card = Path().apply {
+            moveTo(s * 0.22f, s * 0.19f)
+            lineTo(s * 0.68f, s * 0.19f)
+            lineTo(s * 0.68f, s * 0.28f)
+            lineTo(s * 0.78f, s * 0.28f)
+            lineTo(s * 0.78f, s * 0.81f)
+            lineTo(s * 0.22f, s * 0.81f)
+            close()
+        }
+        p.shader = LinearGradient(0f, s * 0.2f, 0f, s * 0.8f, Color.parseColor("#F1F5F9"), Color.parseColor("#CBD5E1"), Shader.TileMode.CLAMP)
+        c.drawPath(card, p)
+        p.shader = null
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.026f
+        p.color = Color.parseColor("#94A3B8")
+        c.drawPath(card, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.parseColor("#94A3B8")
+        c.drawRoundRect(RectF(s * 0.30f, s * 0.34f, s * 0.70f, s * 0.64f), s * 0.05f, s * 0.05f, p)
+        p.color = Color.parseColor("#F8FAFC")
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = s * 0.16f
+        p.isFakeBoldText = true
+        c.drawText("3DS", s * 0.50f, s * 0.55f, p)
+    }
+
+    /** Authentic Nintendo 3DS Health & Safety yellow triangle exclamation icon. */
+    private fun drawHealthSafetyIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FEF9C3"), Color.parseColor("#FDE047"), Color.parseColor("#CA8A04"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val tri = Path().apply {
+            moveTo(s * 0.50f, s * 0.16f)
+            lineTo(s * 0.84f, s * 0.79f)
+            lineTo(s * 0.16f, s * 0.79f)
+            close()
+        }
+        p.color = Color.parseColor("#FACC15")
+        c.drawPath(tri, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.055f
+        p.strokeJoin = Paint.Join.ROUND
+        p.color = Color.parseColor("#1E293B")
+        c.drawPath(tri, p)
+        p.style = Paint.Style.FILL
+        c.drawRoundRect(RectF(s * 0.455f, s * 0.36f, s * 0.545f, s * 0.59f), s * 0.04f, s * 0.04f, p)
+        c.drawCircle(s * 0.50f, s * 0.69f, s * 0.05f, p)
+    }
+
+    /** Authentic Nintendo 3DS Mii Maker smiling pair of Mii silhouettes icon. */
+    private fun drawMiiMakerIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FFFFFF"), Color.parseColor("#E0F2FE"), Color.parseColor("#7DD3FC"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Background coral Mii
+        p.color = Color.parseColor("#FB7185")
+        c.drawRoundRect(RectF(s * 0.50f, s * 0.54f, s * 0.82f, s * 0.84f), s * 0.14f, s * 0.14f, p)
+        p.color = Color.parseColor("#FED7AA")
+        c.drawCircle(s * 0.66f, s * 0.42f, s * 0.14f, p)
+        p.color = Color.parseColor("#7C2D12")
+        c.drawArc(RectF(s * 0.52f, s * 0.27f, s * 0.80f, s * 0.48f), 180f, 180f, true, p)
+        // Foreground blue-shirt Mii
+        p.color = Color.parseColor("#0284C7")
+        c.drawRoundRect(RectF(s * 0.18f, s * 0.56f, s * 0.58f, s * 0.88f), s * 0.16f, s * 0.16f, p)
+        p.color = Color.parseColor("#FFEDD5")
+        c.drawCircle(s * 0.38f, s * 0.40f, s * 0.17f, p)
+        p.color = Color.parseColor("#1E293B")
+        c.drawArc(RectF(s * 0.21f, s * 0.22f, s * 0.55f, s * 0.46f), 185f, 170f, true, p)
+        c.drawCircle(s * 0.32f, s * 0.41f, s * 0.024f, p)
+        c.drawCircle(s * 0.44f, s * 0.41f, s * 0.024f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.024f; p.strokeCap = Paint.Cap.ROUND
+        c.drawArc(RectF(s * 0.32f, s * 0.44f, s * 0.44f, s * 0.51f), 15f, 150f, false, p)
+    }
+
+    /** Authentic Nintendo 3DS StreetPass Mii Plaza sunny green meadow & Mii crowd icon. */
+    private fun drawMiiPlazaIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#E0F7FA"), Color.parseColor("#86EFAC"), Color.parseColor("#22C55E"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Rolling green plaza lawn
+        p.color = Color.parseColor("#22C55E")
+        c.drawOval(RectF(s * -0.08f, s * 0.54f, s * 1.08f, s * 1.08f), p)
+        // 3 cheerful tiny Miis standing in the plaza!
+        val xs = floatArrayOf(s * 0.28f, s * 0.72f, s * 0.50f)
+        val ys = floatArrayOf(s * 0.54f, s * 0.54f, s * 0.48f)
+        val shirts = intArrayOf(Color.parseColor("#F97316"), Color.parseColor("#A855F7"), Color.parseColor("#3B82F6"))
+        for (i in 0..2) {
+            p.color = shirts[i]
+            c.drawRoundRect(RectF(xs[i] - s * 0.11f, ys[i] + s * 0.08f, xs[i] + s * 0.11f, ys[i] + s * 0.30f), s * 0.08f, s * 0.08f, p)
+            p.color = Color.parseColor("#FFEDD5")
+            c.drawCircle(xs[i], ys[i], s * 0.11f, p)
+            p.color = Color.parseColor("#1E293B")
+            c.drawCircle(xs[i] - s * 0.035f, ys[i] - s * 0.01f, s * 0.016f, p)
+            c.drawCircle(xs[i] + s * 0.035f, ys[i] - s * 0.01f, s * 0.016f, p)
+        }
+    }
+
+    /** Authentic Nintendo 3DS AR Games golden ? Question Card icon. */
+    private fun drawArGamesIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FEF3C7"), Color.parseColor("#F59E0B"), Color.parseColor("#D97706"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Classic white-framed ? AR Card tilted slightly
+        c.save()
+        c.rotate(-6f, s * 0.50f, s * 0.50f)
+        p.color = Color.WHITE
+        c.drawRoundRect(RectF(s * 0.20f, s * 0.15f, s * 0.80f, s * 0.85f), s * 0.09f, s * 0.09f, p)
+        p.shader = LinearGradient(0f, s * 0.20f, 0f, s * 0.80f, Color.parseColor("#FBBF24"), Color.parseColor("#D97706"), Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(s * 0.25f, s * 0.20f, s * 0.75f, s * 0.80f), s * 0.06f, s * 0.06f, p)
+        p.shader = null
+        p.color = Color.WHITE
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = s * 0.48f
+        p.isFakeBoldText = true
+        val cy = s * 0.53f - (p.descent() + p.ascent()) * 0.5f
+        c.drawText("?", s * 0.50f, cy, p)
+        c.restore()
+    }
+
+    /** Authentic Nintendo 3DS Face Raiders winged metallic helmet grinning face icon. */
+    private fun drawFaceRaidersIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#E0F2FE"), Color.parseColor("#38BDF8"), Color.parseColor("#0284C7"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Silver side wings
+        p.color = Color.parseColor("#E2E8F0")
+        c.drawOval(RectF(s * 0.08f, s * 0.36f, s * 0.32f, s * 0.56f), p)
+        c.drawOval(RectF(s * 0.68f, s * 0.36f, s * 0.92f, s * 0.56f), p)
+        // Metallic helmet shell
+        p.shader = LinearGradient(0f, s * 0.18f, 0f, s * 0.82f, Color.parseColor("#64748B"), Color.parseColor("#1E293B"), Shader.TileMode.CLAMP)
+        c.drawCircle(s * 0.50f, s * 0.52f, s * 0.31f, p)
+        // Mischievous face inside helmet visor
+        p.shader = null
+        p.color = Color.parseColor("#FDE68A")
+        c.drawCircle(s * 0.50f, s * 0.56f, s * 0.22f, p)
+        // Red forehead crest gem
+        p.color = Color.parseColor("#EF4444")
+        c.drawCircle(s * 0.50f, s * 0.28f, s * 0.055f, p)
+        // Eyes & mischievous grin
+        p.color = Color.parseColor("#0F172A")
+        c.drawCircle(s * 0.42f, s * 0.52f, s * 0.036f, p)
+        c.drawCircle(s * 0.58f, s * 0.52f, s * 0.036f, p)
+        p.color = Color.parseColor("#DC2626")
+        c.drawArc(RectF(s * 0.37f, s * 0.55f, s * 0.63f, s * 0.72f), 0f, 180f, true, p)
+    }
+
+    /** Authentic Nintendo 3DS Activity Log emerald rising bar-chart & footprints icon. */
+    private fun drawActivityLogIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#ECFDF5"), Color.parseColor("#A7F3D0"), Color.parseColor("#10B981"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cols = intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#22C55E"), Color.parseColor("#F59E0B"), Color.parseColor("#10B981"))
+        val hs = floatArrayOf(0.28f, 0.46f, 0.36f, 0.56f)
+        for (i in 0..3) {
+            p.color = cols[i]
+            val l = s * (0.17f + i * 0.175f)
+            c.drawRoundRect(RectF(l, s * (0.80f - hs[i]), l + s * 0.13f, s * 0.80f), s * 0.04f, s * 0.04f, p)
+        }
+        p.color = Color.parseColor("#047857")
+        c.drawRoundRect(RectF(s * 0.14f, s * 0.80f, s * 0.86f, s * 0.85f), s * 0.02f, s * 0.02f, p)
+    }
+
+    /** Authentic Nintendo 3DS Download Play bright green wireless cubes icon. */
+    private fun drawDownloadPlayIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#F0FDF4"), Color.parseColor("#86EFAC"), Color.parseColor("#16A34A"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Concentric wireless signal arcs
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.045f
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = Color.parseColor("#16A34A")
+        c.drawArc(RectF(s * 0.28f, s * 0.16f, s * 0.72f, s * 0.52f), 215f, 110f, false, p)
+        c.drawArc(RectF(s * 0.17f, s * 0.09f, s * 0.83f, s * 0.62f), 215f, 110f, false, p)
+        // Bright green 3DS wireless download cube
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, s * 0.44f, 0f, s * 0.84f, Color.parseColor("#22C55E"), Color.parseColor("#15803D"), Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(s * 0.27f, s * 0.44f, s * 0.73f, s * 0.83f), s * 0.10f, s * 0.10f, p)
+        p.shader = null
+        p.color = Color.WHITE
+        val arrow = Path().apply {
+            moveTo(s * 0.43f, s * 0.52f); lineTo(s * 0.57f, s * 0.52f); lineTo(s * 0.57f, s * 0.65f)
+            lineTo(s * 0.65f, s * 0.65f); lineTo(s * 0.50f, s * 0.77f); lineTo(s * 0.35f, s * 0.65f)
+            lineTo(s * 0.43f, s * 0.65f); close()
+        }
+        c.drawPath(arrow, p)
+    }
+
+    /** Iconic Nintendo eShop tangerine-orange smiling shopping bag icon! */
+    private fun drawEshopBagIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FFF7ED"), Color.parseColor("#FED7AA"), Color.parseColor("#F97316"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Handle arch
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.06f
+        p.color = Color.parseColor("#EA580C")
+        c.drawArc(RectF(s * 0.34f, s * 0.14f, s * 0.66f, s * 0.44f), 180f, 180f, false, p)
+        // Bright orange eShop bag body
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(0f, s * 0.32f, 0f, s * 0.86f, Color.parseColor("#FB923C"), Color.parseColor("#EA580C"), Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(s * 0.20f, s * 0.32f, s * 0.80f, s * 0.85f), s * 0.11f, s * 0.11f, p)
+        // Iconic eShop white eyes & happy smile!
+        p.shader = null
+        p.color = Color.WHITE
+        c.drawCircle(s * 0.38f, s * 0.52f, s * 0.045f, p)
+        c.drawCircle(s * 0.62f, s * 0.52f, s * 0.045f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = s * 0.045f; p.strokeCap = Paint.Cap.ROUND
+        c.drawArc(RectF(s * 0.36f, s * 0.54f, s * 0.64f, s * 0.72f), 15f, 150f, false, p)
+    }
+
+    /** Authentic Nintendo Zone blue-white glowing hotspot beacon icon. */
+    private fun drawNintendoZoneIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#E0F2FE"), Color.parseColor("#7DD3FC"), Color.parseColor("#0284C7"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = s * 0.045f
+        p.color = Color.parseColor("#0284C7")
+        c.drawCircle(s * 0.50f, s * 0.45f, s * 0.30f, p)
+        p.color = Color.parseColor("#0EA5E9")
+        c.drawCircle(s * 0.50f, s * 0.45f, s * 0.20f, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.parseColor("#0369A1")
+        c.drawCircle(s * 0.50f, s * 0.45f, s * 0.09f, p)
+        // Antenna stand
+        val stand = Path().apply {
+            moveTo(s * 0.44f, s * 0.55f); lineTo(s * 0.56f, s * 0.55f)
+            lineTo(s * 0.64f, s * 0.84f); lineTo(s * 0.36f, s * 0.84f); close()
+        }
+        c.drawPath(stand, p)
     }
 }

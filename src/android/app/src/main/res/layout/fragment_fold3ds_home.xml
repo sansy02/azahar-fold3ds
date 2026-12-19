@@ -249,15 +249,15 @@
                     app:tint="#FFFFFFFF" />
 
                 <ImageButton
-                    android:id="@+id/btn_3ds_applet_activity"
+                    android:id="@+id/btn_3ds_applet_miiverse"
                     android:layout_width="28dp"
                     android:layout_height="25dp"
                     android:layout_marginHorizontal="2dp"
-                    android:background="@drawable/bg_3ds_bubble_indigo"
-                    android:contentDescription="@string/fold3ds_activity_title"
+                    android:background="@drawable/bg_3ds_bubble_lime"
+                    android:contentDescription="@string/fold3ds_app_miiverse"
                     android:padding="4.5dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_stats"
+                    android:src="@drawable/ic_user"
                     app:tint="#FFFFFFFF" />
 
                 <View

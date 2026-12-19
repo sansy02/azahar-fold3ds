@@ -339,6 +339,8 @@ object Fold3DSHomeMenuHelper {
         PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit {
             putBoolean(CitraSettings.PREF_SHOW_HOME_APPS, true)
         }
+        // Automatically extract official Nintendo 3DS BGM tracks (.bcstm/.bcwav) from downloaded NAND!
+        Fold3DSBgmEngine.extractOfficialBgmsAsync(context, forceRescan = true)
         val installed = findAllInstalledHomeMenus(context)
         val best = installed.firstOrNull() ?: return
         for (menu in installed) {

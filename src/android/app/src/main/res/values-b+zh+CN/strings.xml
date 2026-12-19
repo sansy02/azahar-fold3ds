@@ -1329,5 +1329,29 @@
     <string name="fold3ds_back_home_btn">◀ 返回主菜单</string>
     <string name="fold3ds_home_setting_change_theme">更换主题</string>
     <string name="fold3ds_home_bgm_toggle">主菜单环境背景音乐（%1$s）</string>
+    <string name="fold3ds_home_official_bgm_btn">官方 3DS 原声 BGM 管理（提取 / 导入 .bcstm）</string>
+    <string name="fold3ds_bgm_import_ok_toast">官方 3DS 原声 BGM 导入成功，已立即切换播放！</string>
+    <string name="fold3ds_bgm_import_fail_toast">无法解析所选音频（支持 .bcstm / .bcwav / .mp3 / .ogg / .wav）</string>
+    <string name="fold3ds_app_game_card">游戏卡带槽位</string>
+    <string name="fold3ds_app_game_card_desc">未插入卡带 · 点击选择游戏或添加 ROM 目录</string>
+    <string name="fold3ds_app_game_card_add_hint">请先添加一个存放 .3ds / .cci 游戏的目录</string>
+    <string name="fold3ds_app_health_safety">健康与安全须知</string>
+    <string name="fold3ds_app_health_safety_desc">3D 护眼提示、组合键速查与折叠屏保养手册</string>
+    <string name="fold3ds_app_mii_maker">Mii 工作室</string>
+    <string name="fold3ds_app_mii_maker_desc">3D 旋转捏脸工作室 · 自定义你的专属 Mii 角色</string>
+    <string name="fold3ds_app_mii_plaza">擦肩 Mii 广场</string>
+    <string name="fold3ds_app_mii_plaza_desc">迎接擦肩 Mii、拼图收集板与擦肩传说勇者冒险</string>
+    <string name="fold3ds_app_ar_games">AR 游戏</string>
+    <string name="fold3ds_app_ar_games_desc">实景镜头 AR 射箭、AR 钓鱼与 AR 角色合影</string>
+    <string name="fold3ds_app_face_raiders">脸部突击队</string>
+    <string name="fold3ds_app_face_raiders_desc">拍脸贴图 + 陀螺仪实景 3D 飞行人脸射击</string>
+    <string name="fold3ds_app_activity_log_desc">每日步数与游玩时长柱状图、软件图书馆排行</string>
+    <string name="fold3ds_app_download_play">下载游玩</string>
+    <string name="fold3ds_app_download_play_desc">3DS 无线多人联机与 Azahar NetPlay 联机大厅</string>
+    <string name="fold3ds_app_eshop">Nintendo eShop</string>
+    <string name="fold3ds_app_eshop_desc">官方中文系统文件下载、官方 BGM、CIA 与 GPU 驱动</string>
+    <string name="fold3ds_app_nintendo_zone">任天堂区域</string>
+    <string name="fold3ds_app_nintendo_zone_desc">3DS 经典游戏攻略百科与内置浏览器直达门户</string>
+    <string name="fold3ds_app_miiverse">Miiverse</string>
 
     </resources>

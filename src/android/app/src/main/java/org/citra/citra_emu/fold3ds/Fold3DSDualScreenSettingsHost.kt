@@ -66,6 +66,7 @@ class Fold3DSDualScreenSettingsHost(
         fun onOpenClassicListMode()
         fun onRefreshTopStatus()
         fun onRefreshHomeGrid(selectId: String? = null)
+        fun onOpenOfficialBgmManager()
     }
 
     private val dp: Float get() = context.resources.displayMetrics.density
@@ -302,6 +303,10 @@ class Fold3DSDualScreenSettingsHost(
             }
             Fold3DSSoundEffects.playCursorMove(context)
             renderHomeSettingsBottom()
+        }
+        add3DSListRow(list, "🎼 " + context.getString(R.string.fold3ds_home_official_bgm_btn)) {
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onOpenOfficialBgmManager()
         }
         add3DSListRow(list, "🔊 " + context.getString(R.string.fold3ds_settings_sound_effects) + " · " + if (sfxOn) onStr else offStr) {
             val next = !sfxOn

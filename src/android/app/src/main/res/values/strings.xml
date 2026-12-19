@@ -1731,5 +1731,29 @@
     <string name="fold3ds_back_home_btn">◀ HOME</string>
     <string name="fold3ds_home_setting_change_theme">Change Theme</string>
     <string name="fold3ds_home_bgm_toggle">HOME Ambient BGM (%1$s)</string>
+    <string name="fold3ds_home_official_bgm_btn">Official 3DS BGM Manager (.bcstm / NAND)</string>
+    <string name="fold3ds_bgm_import_ok_toast">Official 3DS BGM imported and active!</string>
+    <string name="fold3ds_bgm_import_fail_toast">Could not decode audio file (supports .bcstm/.bcwav/.mp3/.ogg/.wav)</string>
+    <string name="fold3ds_app_game_card">Game Card Slot</string>
+    <string name="fold3ds_app_game_card_desc">Insert a 3DS cartridge or add ROM folder</string>
+    <string name="fold3ds_app_game_card_add_hint">Add a folder containing .3ds / .cci ROMs to insert a cartridge</string>
+    <string name="fold3ds_app_health_safety">Health &amp; Safety Information</string>
+    <string name="fold3ds_app_health_safety_desc">3D viewing guidelines, shortcuts &amp; foldable care</string>
+    <string name="fold3ds_app_mii_maker">Mii Maker</string>
+    <string name="fold3ds_app_mii_maker_desc">Create &amp; customize 3D Mii characters</string>
+    <string name="fold3ds_app_mii_plaza">StreetPass Mii Plaza</string>
+    <string name="fold3ds_app_mii_plaza_desc">Meet Miis, Puzzle Swap &amp; Find Mii adventure</string>
+    <string name="fold3ds_app_ar_games">AR Games</string>
+    <string name="fold3ds_app_ar_games_desc">Live camera AR Archery, Fishing &amp; Mii Photos</string>
+    <string name="fold3ds_app_face_raiders">Face Raiders</string>
+    <string name="fold3ds_app_face_raiders_desc">Camera &amp; gyro flying face shooter</string>
+    <string name="fold3ds_app_activity_log_desc">Daily steps, playtime charts &amp; software rankings</string>
+    <string name="fold3ds_app_download_play">Download Play</string>
+    <string name="fold3ds_app_download_play_desc">Wireless multiplayer &amp; Azahar NetPlay rooms</string>
+    <string name="fold3ds_app_eshop">Nintendo eShop</string>
+    <string name="fold3ds_app_eshop_desc">Official NUS system files, BGM, CIA &amp; GPU drivers</string>
+    <string name="fold3ds_app_nintendo_zone">Nintendo Zone</string>
+    <string name="fold3ds_app_nintendo_zone_desc">3DS guides, wikis &amp; hotspot portals</string>
+    <string name="fold3ds_app_miiverse">Miiverse</string>
 
 </resources>

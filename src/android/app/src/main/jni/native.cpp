@@ -42,6 +42,7 @@
 #include "common/trace_markers.h"
 #include "core/core.h"
 #include "core/file_sys/bundled_mods.h"
+#include "core/file_sys/ncch_container.h"
 #include "core/frontend/applets/default_applets.h"
 #include "core/frontend/camera/factory.h"
 #include "core/hle/service/am/am.h"
@@ -693,6 +694,140 @@ jstring Java_org_citra_citra_1emu_NativeLibrary_getHomeMenuPath(JNIEnv* env,
         return ToJString(env, path);
     }
     return ToJString(env, "");
+}
+
+jstring Java_org_citra_citra_1emu_NativeLibrary_getSdmcRootPath(JNIEnv* env,
+                                                                [[maybe_unused]] jobject obj) {
+    return ToJString(env, FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir));
+}
+
+jboolean Java_org_citra_citra_1emu_NativeLibrary_extractOfficialBgmFromTitle(
+    JNIEnv* env, [[maybe_unused]] jobject obj, jlong j_title_id, jstring j_out_path) {
+    const u64 title_id = static_cast<u64>(j_title_id);
+    const std::string out_path = GetJString(env, j_out_path);
+    if (title_id == 0 || out_path.empty()) {
+        return JNI_FALSE;
+    }
+
+    HW::AES::InitKeys();
+    const std::string ncch_path =
+        Service::AM::GetTitleContentPath(Service::FS::MediaType::NAND, title_id);
+    if (ncch_path.empty() || !FileUtil::Exists(ncch_path)) {
+        return JNI_FALSE;
+    }
+
+    FileSys::NCCHContainer ncch(ncch_path);
+    std::shared_ptr<FileSys::RomFSReader> romfs;
+    if (ncch.ReadRomFS(romfs) != Loader::ResultStatus::Success || !romfs) {
+        return JNI_FALSE;
+    }
+
+    const std::size_t romfs_size = romfs->GetSize();
+    if (romfs_size < 0x100 || romfs_size > 128u * 1024u * 1024u) {
+        return JNI_FALSE;
+    }
+
+    auto read_u16 = [](const u8* p) -> u16 {
+        return static_cast<u16>(p[0]) | (static_cast<u16>(p[1]) << 8);
+    };
+    auto read_u32 = [](const u8* p) -> u32 {
+        return static_cast<u32>(p[0]) | (static_cast<u32>(p[1]) << 8) |
+               (static_cast<u32>(p[2]) << 16) | (static_cast<u32>(p[3]) << 24);
+    };
+
+    constexpr std::size_t CHUNK_SIZE = 256 * 1024;
+    constexpr std::size_t OVERLAP = 64;
+    std::vector<u8> buf(CHUNK_SIZE + OVERLAP);
+
+    std::size_t best_offset = 0;
+    std::size_t best_size = 0;
+    u64 best_score = 0;
+
+    std::size_t pos = 0;
+    while (pos < romfs_size) {
+        const std::size_t to_read = std::min(buf.size(), romfs_size - pos);
+        const std::size_t got = romfs->ReadFile(pos, to_read, buf.data());
+        if (got < 0x40) {
+            break;
+        }
+        const std::size_t scan_limit = (pos + got < romfs_size && got > OVERLAP)
+                                           ? (got - OVERLAP)
+                                           : (got - 0x40);
+        for (std::size_t i = 0; i <= scan_limit; i += 4) {
+            const bool is_cstm = (buf[i] == 'C' && buf[i + 1] == 'S' && buf[i + 2] == 'T' &&
+                                  buf[i + 3] == 'M');
+            const bool is_cwav = !is_cstm && (buf[i] == 'C' && buf[i + 1] == 'W' &&
+                                              buf[i + 2] == 'A' && buf[i + 3] == 'V');
+            if (!is_cstm && !is_cwav) {
+                continue;
+            }
+            if (buf[i + 4] != 0xFF || buf[i + 5] != 0xFE) {
+                continue;
+            }
+            const u16 hdr_size = read_u16(buf.data() + i + 6);
+            if (hdr_size != 0x40) {
+                continue;
+            }
+            const u32 file_size = read_u32(buf.data() + i + 12);
+            const std::size_t abs_off = pos + i;
+            if (file_size < (is_cstm ? 8192u : 12u * 1024u) ||
+                file_size > 16u * 1024u * 1024u || abs_off + file_size > romfs_size) {
+                continue;
+            }
+
+            u64 score = 0;
+            if (is_cstm) {
+                score = 100000000ull + file_size;
+            } else {
+                const u32 info_off = read_u32(buf.data() + i + 0x18);
+                u8 info_peek[16]{};
+                if (info_off >= 0x40 && info_off + 16 <= file_size &&
+                    romfs->ReadFile(abs_off + info_off, sizeof(info_peek), info_peek) ==
+                        sizeof(info_peek) &&
+                    info_peek[0] == 'I' && info_peek[1] == 'N' && info_peek[2] == 'F' &&
+                    info_peek[3] == 'O') {
+                    const bool looped = (info_peek[9] != 0);
+                    if (looped || file_size >= 48u * 1024u) {
+                        score = (looped ? 20000000ull : 1000000ull) + file_size;
+                    }
+                }
+            }
+
+            if (score > best_score) {
+                best_score = score;
+                best_offset = abs_off;
+                best_size = file_size;
+            }
+        }
+        if (pos + got >= romfs_size) {
+            break;
+        }
+        pos += (got > OVERLAP) ? (got - OVERLAP) : got;
+    }
+
+    if (best_size == 0) {
+        return JNI_FALSE;
+    }
+
+    FileUtil::IOFile out(out_path, "wb");
+    if (!out.IsOpen()) {
+        return JNI_FALSE;
+    }
+    std::size_t written = 0;
+    while (written < best_size) {
+        const std::size_t chunk = std::min(CHUNK_SIZE, best_size - written);
+        const std::size_t got = romfs->ReadFile(best_offset + written, chunk, buf.data());
+        if (got == 0) {
+            return JNI_FALSE;
+        }
+        if (out.WriteBytes(buf.data(), got) != got) {
+            return JNI_FALSE;
+        }
+        written += got;
+    }
+    LOG_INFO(Frontend, "[Fold3DS] Extracted official 3DS BGM ({} bytes) from title {:016X}",
+             best_size, title_id);
+    return JNI_TRUE;
 }
 
 jint Java_org_citra_citra_1emu_NativeLibrary_compressFileNative(JNIEnv* env, jobject obj,

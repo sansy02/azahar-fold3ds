@@ -96,7 +96,17 @@ class Fold3DSHomeFragment : Fragment() {
         ACTIVITY_LOG,
         BROWSER,
         CAMERA,
-        SOUND
+        SOUND,
+        MII_MAKER,
+        MII_PLAZA,
+        AR_GAMES,
+        FACE_RAIDERS,
+        ESHOP,
+        ESHOP_BGM,
+        HEALTH_SAFETY,
+        DOWNLOAD_PLAY,
+        NINTENDO_ZONE,
+        MIIVERSE
     }
 
     private var _binding: FragmentFold3dsHomeBinding? = null
@@ -114,6 +124,10 @@ class Fold3DSHomeFragment : Fragment() {
     private var settingsHost: Fold3DSDualScreenSettingsHost? = null
     private var appletsHost: Fold3DSDualScreenAppletsHost? = null
     private var mediaHost: Fold3DSDualScreenMediaHost? = null
+    private var miiHost: Fold3DSDualScreenMiiHost? = null
+    private var gamesHost: Fold3DSDualScreenGamesHost? = null
+    private var utilityHost: Fold3DSDualScreenUtilityHost? = null
+    private var pendingBgmImportSlot: Fold3DSBgmEngine.Slot = Fold3DSBgmEngine.Slot.HOME
 
     private var currentGames: List<Game> = emptyList()
     private var currentGridRows: Int = 3
@@ -183,6 +197,7 @@ class Fold3DSHomeFragment : Fragment() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         mediaHost?.onCameraPermissionResult(granted)
+        gamesHost?.onCameraPermissionResult(granted)
     }
 
     private val requestSoundMicPermLauncher = registerForActivityResult(
@@ -201,6 +216,24 @@ class Fold3DSHomeFragment : Fragment() {
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) mediaHost?.onLocalAudioFilePicked(uri)
+    }
+
+    private val pickOfficialBgmLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        if (uri != null) {
+            val ok = Fold3DSBgmEngine.importCustomOfficialBgm(ctx, pendingBgmImportSlot, uri)
+            if (ok) {
+                Fold3DSSoundEffects.playGiftUnwrap(ctx)
+                Toast.makeText(ctx, R.string.fold3ds_bgm_import_ok_toast, Toast.LENGTH_SHORT).show()
+                utilityHost?.refreshAfterBgmChange()
+                syncBgmToCurrentState()
+            } else {
+                Fold3DSSoundEffects.playBackCancel(ctx)
+                Toast.makeText(ctx, R.string.fold3ds_bgm_import_fail_toast, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     override fun onCreateView(
@@ -224,6 +257,8 @@ class Fold3DSHomeFragment : Fragment() {
         Fold3DSSoundEffects.ensureInitialized(ctx)
         Fold3DSDesktopState.ensureLoaded(ctx)
         Fold3DSPreferences.rollNextShuffledTheme(ctx)
+        // Automatically extract official Nintendo 3DS BGM (.bcstm/.bcwav) from downloaded NAND titles if present!
+        Fold3DSBgmEngine.extractOfficialBgmsAsync(ctx, forceRescan = false)
 
         currentGridRows = getActiveGridRows()
         micBlowDetector = Fold3DSMicBlowDetector(ctx) { strength ->
@@ -330,6 +365,9 @@ class Fold3DSHomeFragment : Fragment() {
         // Start optional mic blow-to-spin listener only when HOME screen is active
         if (activeDualScene == DualScene.HOME) {
             micBlowDetector?.start()
+        } else {
+            mediaHost?.onHostResume()
+            gamesHost?.onHostResume()
         }
         // Start authentic Nintendo 3DS ambient BGM matching active scene/theme/folder
         syncBgmToCurrentState()
@@ -351,9 +389,10 @@ class Fold3DSHomeFragment : Fragment() {
         micBlowDetector?.stop()
         Fold3DSPedometer.stop()
         Fold3DSBgmEngine.stop()
-        if (activeDualScene == DualScene.CAMERA || activeDualScene == DualScene.SOUND) {
-            closeDualSceneToHome()
-        }
+        // Gracefully pause camera/audio/gyro hardware WITHOUT unmounting active dual-screen scene,
+        // so returning from Android permission dialogs or document pickers keeps the app live!
+        mediaHost?.onHostPause()
+        gamesHost?.onHostPause()
         _binding?.viewLaunchWave?.cancelBurst()
         _binding?.fold3dsHomeShell?.releaseAllInputs()
         super.onPause()
@@ -374,9 +413,15 @@ class Fold3DSHomeFragment : Fragment() {
         Fold3DSBgmEngine.stop()
         appletsHost?.teardownActive()
         mediaHost?.teardownActive()
+        miiHost?.teardownActive()
+        gamesHost?.teardownActive()
+        utilityHost?.teardownActive()
         settingsHost?.resetSubPages()
         appletsHost = null
         mediaHost = null
+        miiHost = null
+        gamesHost = null
+        utilityHost = null
         settingsHost = null
         activeDualScene = DualScene.HOME
         _binding = null
@@ -466,6 +511,10 @@ class Fold3DSHomeFragment : Fragment() {
                     binding.fold3dsHomeShell.geometry?.let { syncScreenContainersToGeometry(it) }
                     rebuildHomeTiles(preferSelectId = selectId)
                 }
+
+                override fun onOpenOfficialBgmManager() {
+                    if (isAdded && _binding != null) openDualScene(DualScene.ESHOP_BGM)
+                }
             }
         )
 
@@ -516,6 +565,60 @@ class Fold3DSHomeFragment : Fragment() {
                 }
             }
         )
+
+        miiHost = Fold3DSDualScreenMiiHost(
+            context = ctx,
+            topContainer = binding.topAppletOverlay,
+            bottomContainer = binding.bottomAppletOverlay,
+            onCloseToHome = { closeDualSceneToHome() },
+            onMainMiiUpdated = {
+                if (isAdded && _binding != null) updateTopStatusBar()
+            }
+        )
+
+        gamesHost = Fold3DSDualScreenGamesHost(
+            context = ctx,
+            topContainer = binding.topAppletOverlay,
+            bottomContainer = binding.bottomAppletOverlay,
+            onCloseToHome = { closeDualSceneToHome() },
+            onRequestCameraPermission = {
+                requestCameraPermLauncher.launch(Manifest.permission.CAMERA)
+            }
+        )
+
+        utilityHost = Fold3DSDualScreenUtilityHost(
+            context = ctx,
+            topContainer = binding.topAppletOverlay,
+            bottomContainer = binding.bottomAppletOverlay,
+            callbacks = object : Fold3DSDualScreenUtilityHost.Callbacks {
+                override fun onCloseToHome() { closeDualSceneToHome() }
+                override fun onOpenDownloadSystemFiles() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES)
+                }
+                override fun onOpenManageSystemFiles() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.SYSTEM_FILES_MANAGE)
+                }
+                override fun onOpenInstallCia() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
+                }
+                override fun onOpenGameFolders() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
+                }
+                override fun onOpenGpuDriverManager() {
+                    if (isAdded) launchApplet(Fold3DSHomeItem.AppletKind.GPU_DRIVER)
+                }
+                override fun onOpenHomeSettings() {
+                    if (isAdded && _binding != null) openDualScene(DualScene.HOME_SETTINGS)
+                }
+                override fun onOpenBrowserUrl(url: String) {
+                    if (isAdded && _binding != null) openDualScene(DualScene.BROWSER, browserUrl = url)
+                }
+                override fun onPickOfficialBgmFile(slot: Fold3DSBgmEngine.Slot) {
+                    pendingBgmImportSlot = slot
+                    pickOfficialBgmLauncher.launch(arrayOf("*/*"))
+                }
+            }
+        )
     }
 
     private fun registerBackNavigationGuard() {
@@ -528,6 +631,9 @@ class Fold3DSHomeFragment : Fragment() {
                         if ((activeDualScene == DualScene.HOME_SETTINGS || activeDualScene == DualScene.SYSTEM_SETTINGS) &&
                             settingsHost?.handleBackButton() == true
                         ) {
+                            return
+                        }
+                        if (utilityHost?.handleBackButton() == true) {
                             return
                         }
                         Fold3DSSoundEffects.playHomeClose(ctx)
@@ -550,6 +656,16 @@ class Fold3DSHomeFragment : Fragment() {
         )
     }
 
+    private fun officialRomLauncherFor(kind: Fold3DSHomeItem.AppletKind): (() -> Unit)? {
+        val installed = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, kind) ?: return null
+        return {
+            if (isAdded) {
+                Fold3DSSoundEffects.playConfirmLaunch(requireContext())
+                launchGame(installed)
+            }
+        }
+    }
+
     private fun openDualScene(scene: DualScene, browserUrl: String? = null) {
         if (_binding == null || !isAdded) return
         if (scene == DualScene.HOME) {
@@ -559,6 +675,9 @@ class Fold3DSHomeFragment : Fragment() {
         // Cleanly release any previous embedded applet / camera / audio before mounting the new scene
         appletsHost?.teardownActive()
         mediaHost?.teardownActive()
+        miiHost?.teardownActive()
+        gamesHost?.teardownActive()
+        utilityHost?.teardownActive()
         settingsHost?.resetSubPages()
         micBlowDetector?.stop()
 
@@ -578,6 +697,16 @@ class Fold3DSHomeFragment : Fragment() {
             DualScene.BROWSER -> appletsHost?.mountBrowser(browserUrl)
             DualScene.CAMERA -> mediaHost?.mountCamera()
             DualScene.SOUND -> mediaHost?.mountSound()
+            DualScene.MII_MAKER -> miiHost?.mountMiiMaker(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.MII_MAKER))
+            DualScene.MII_PLAZA -> miiHost?.mountMiiPlaza(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.MII_PLAZA))
+            DualScene.AR_GAMES -> gamesHost?.mountArGames(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.AR_GAMES))
+            DualScene.FACE_RAIDERS -> gamesHost?.mountFaceRaiders(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.FACE_RAIDERS))
+            DualScene.ESHOP -> utilityHost?.mountEshop(openBgmSubPageDirectly = false)
+            DualScene.ESHOP_BGM -> utilityHost?.mountEshop(openBgmSubPageDirectly = true)
+            DualScene.HEALTH_SAFETY -> utilityHost?.mountHealthSafety(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.HEALTH_SAFETY))
+            DualScene.DOWNLOAD_PLAY -> utilityHost?.mountDownloadPlay(officialRomLauncherFor(Fold3DSHomeItem.AppletKind.DOWNLOAD_PLAY))
+            DualScene.NINTENDO_ZONE -> utilityHost?.mountNintendoZone()
+            DualScene.MIIVERSE -> utilityHost?.mountMiiverse()
             DualScene.HOME -> Unit
         }
 
@@ -593,6 +722,9 @@ class Fold3DSHomeFragment : Fragment() {
 
         appletsHost?.teardownActive()
         mediaHost?.teardownActive()
+        miiHost?.teardownActive()
+        gamesHost?.teardownActive()
+        utilityHost?.teardownActive()
         settingsHost?.resetSubPages()
 
         binding.topAppletOverlay.removeAllViews()
@@ -619,8 +751,13 @@ class Fold3DSHomeFragment : Fragment() {
         val ctx = context ?: return
         if (!isResumed) return
         when (activeDualScene) {
-            DualScene.CAMERA, DualScene.SOUND -> Fold3DSBgmEngine.stop()
+            DualScene.CAMERA,
+            DualScene.SOUND,
+            DualScene.AR_GAMES,
+            DualScene.FACE_RAIDERS -> Fold3DSBgmEngine.stop()
             DualScene.SYSTEM_SETTINGS -> Fold3DSBgmEngine.start(ctx, Fold3DSBgmEngine.Mode.SYSTEM_SETTINGS)
+            DualScene.ESHOP, DualScene.ESHOP_BGM -> Fold3DSBgmEngine.start(ctx, Fold3DSBgmEngine.Mode.ESHOP)
+            DualScene.MII_MAKER -> Fold3DSBgmEngine.start(ctx, Fold3DSBgmEngine.Mode.MII_MAKER)
             else -> {
                 val skin = Fold3DSPreferences.getSkin(ctx)
                 val isDark = Fold3DSPreferences.getHomeTheme(ctx).resolveDark(skin)
@@ -652,10 +789,16 @@ class Fold3DSHomeFragment : Fragment() {
                 if (activeDualScene != DualScene.HOME) {
                     if (mediaHost?.handleShellButton(buttonType, pressed) == true) return
                     if (appletsHost?.handleShellButton(buttonType, pressed) == true) return
+                    if (miiHost?.handleShellButton(buttonType, pressed) == true) return
+                    if (gamesHost?.handleShellButton(buttonType, pressed) == true) return
+                    if (utilityHost?.handleShellButton(buttonType, pressed) == true) return
                     if (pressed && buttonType == NativeLibrary.ButtonType.BUTTON_B) {
                         if ((activeDualScene == DualScene.HOME_SETTINGS || activeDualScene == DualScene.SYSTEM_SETTINGS) &&
                             settingsHost?.handleBackButton() == true
                         ) {
+                            return
+                        }
+                        if (utilityHost?.handleBackButton() == true) {
                             return
                         }
                         Fold3DSSoundEffects.playHomeClose(ctx)
@@ -759,6 +902,7 @@ class Fold3DSHomeFragment : Fragment() {
             override fun onAnalogStickChanged(stickType: Int, xAxis: Float, yAxis: Float) {
                 if (stickType != NativeLibrary.ButtonType.STICK_LEFT) return
                 if (activeDualScene != DualScene.HOME) {
+                    if (gamesHost?.handleShellAnalog(xAxis, yAxis) == true) return
                     appletsHost?.handleShellAnalog(xAxis)
                     return
                 }
@@ -968,10 +1112,10 @@ class Fold3DSHomeFragment : Fragment() {
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
             openBrowserApplet()
         }
-        binding.btn3dsAppletActivity.setOnClickListener {
+        binding.btn3dsAppletMiiverse.setOnClickListener {
             binding.fold3dsHomeShell.haptics.playUiTick()
             Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-            openActivityLogApplet()
+            openDualScene(DualScene.MIIVERSE)
         }
         refreshUnreadNotificationDot()
 
@@ -987,7 +1131,7 @@ class Fold3DSHomeFragment : Fragment() {
             binding.btn3dsAppletFriends,
             binding.btn3dsAppletNotices,
             binding.btn3dsAppletBrowser,
-            binding.btn3dsAppletActivity,
+            binding.btn3dsAppletMiiverse,
             binding.btn3dsZoomOut,
             binding.btn3dsZoomIn,
             binding.buttonTileOptions,
@@ -1230,13 +1374,42 @@ class Fold3DSHomeFragment : Fragment() {
                 }
             }
         } else {
-            // Main HOME Menu: custom-ordered tiles first, then unpositioned games, folders, badges, core applets
+            // Main HOME Menu: 1:1 Authentic Factory Nintendo 3DS Built-In Apps + User Games + Folders + Badges
             val itemPool = LinkedHashMap<String, Fold3DSHomeItem>()
 
-            // Regular games + genuine installed 3DS system apps (excluding those inside folders)
+            // 1. Slot #0: Authentic 3DS Game Card Slot (shows inserted cartridge live, or empty slot!)
+            val insertedPath = appPrefs.getString("insertedCartridge", "").orEmpty()
+            val insertedGame = if (insertedPath.isNotEmpty()) {
+                visibleGames.firstOrNull { it.path == insertedPath }
+            } else {
+                null
+            }
+            if (insertedGame != null) {
+                val sid = "game:${insertedGame.path}:${insertedGame.titleId}"
+                itemPool[sid] = Fold3DSHomeItem.GameTile(
+                    game = insertedGame,
+                    isPinned = pinnedKeys.contains(pinKeyFor(insertedGame)),
+                    isGiftWrapped = false
+                )
+            } else {
+                val slotTile = Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT)
+                itemPool[slotTile.stableId] = slotTile
+            }
+
+            // 2. All remaining 12 Factory Native Nintendo 3DS Built-In Software Apps (ALL 100% clickable & playable!)
+            for (kind in Fold3DSNativeAppsCatalog.FACTORY_DESKTOP_APPS) {
+                if (kind == Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT) continue
+                val tile = Fold3DSHomeItem.AppletTile(kind)
+                itemPool[tile.stableId] = tile
+            }
+
+            // 3. Regular user games + any extra installed system titles not already mapped in our native catalog
             val regularGames = visibleGames.filter { !it.isSystemTitle }.sortedWith(comparator)
-            val systemApps = visibleGames.filter { it.isSystemTitle }.sortedWith(comparator)
-            for (g in regularGames + systemApps) {
+            val extraSystemApps = visibleGames.filter {
+                it.isSystemTitle && Fold3DSNativeAppsCatalog.appletKindForSystemTitleId(it.titleId) == null
+            }.sortedWith(comparator)
+            for (g in regularGames + extraSystemApps) {
+                if (insertedGame != null && g.path == insertedGame.path && g.titleId == insertedGame.titleId) continue
                 val sid = "game:${g.path}:${g.titleId}"
                 if (!Fold3DSDesktopState.isItemInAnyFolder(sid)) {
                     itemPool[sid] = Fold3DSHomeItem.GameTile(
@@ -1247,31 +1420,17 @@ class Fold3DSHomeFragment : Fragment() {
                 }
             }
 
-            // Folders
+            // 4. Folders
             for (folder in Fold3DSDesktopState.folders) {
                 val validCount = folder.itemIds.count { gameByStableId.containsKey(it) }
                 itemPool[folder.id] = Fold3DSHomeItem.FolderTile(folder, validCount)
             }
 
-            // Placed Decorative Badges
+            // 5. Placed Decorative Badges
             for (placed in Fold3DSDesktopState.placedBadges) {
                 Fold3DSBadges.byId(placed.badgeId)?.let { b ->
                     itemPool[placed.instanceId] = Fold3DSHomeItem.BadgeTile(placed, b)
                 }
-            }
-
-            // Core native console software applets (System Settings, Camera, Sound + Data/Shell tools)
-            val coreApplets = listOf(
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.CAMERA_3DS),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SOUND_3DS),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_FOLDERS),
-                Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.INSTALL_CIA)
-            )
-            for (a in coreApplets) {
-                itemPool[a.stableId] = a
             }
 
             // Respect user's manual ordering from Fold3DSDesktopState.homeOrder first!
@@ -1437,7 +1596,9 @@ class Fold3DSHomeFragment : Fragment() {
                 stage.badgeGlyph = null
                 stage.isGiftBoxMode = false
                 stage.titleText = title
-                stage.subtitleText = getString(item.kind.subtitleRes)
+                val hasOfficial = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, item.kind) != null
+                val baseSub = getString(item.kind.subtitleRes)
+                stage.subtitleText = if (hasOfficial) "$baseSub · 官方固件已就绪" else baseSub
                 binding.textFloatingTitlePill.text = title
                 if (movingItemId == null) {
                     binding.buttonTileLaunch.setText(R.string.fold3ds_action_open)
@@ -1632,7 +1793,7 @@ class Fold3DSHomeFragment : Fragment() {
                 b.btn3dsAppletFriends,
                 b.btn3dsAppletNotices,
                 b.btn3dsAppletBrowser,
-                b.btn3dsAppletActivity,
+                b.btn3dsAppletMiiverse,
                 b.btn3dsZoomOut,
                 b.btn3dsZoomIn
             ),
@@ -1710,7 +1871,45 @@ class Fold3DSHomeFragment : Fragment() {
             }
             Fold3DSHomeItem.AppletKind.CAMERA_3DS -> openCameraApplet()
             Fold3DSHomeItem.AppletKind.SOUND_3DS -> openSoundApplet()
+            Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT -> openGameCardSlotPicker()
+            Fold3DSHomeItem.AppletKind.HEALTH_SAFETY -> openDualScene(DualScene.HEALTH_SAFETY)
+            Fold3DSHomeItem.AppletKind.MII_MAKER -> openDualScene(DualScene.MII_MAKER)
+            Fold3DSHomeItem.AppletKind.MII_PLAZA -> openDualScene(DualScene.MII_PLAZA)
+            Fold3DSHomeItem.AppletKind.AR_GAMES -> openDualScene(DualScene.AR_GAMES)
+            Fold3DSHomeItem.AppletKind.FACE_RAIDERS -> openDualScene(DualScene.FACE_RAIDERS)
+            Fold3DSHomeItem.AppletKind.ACTIVITY_LOG -> openActivityLogApplet()
+            Fold3DSHomeItem.AppletKind.DOWNLOAD_PLAY -> openDualScene(DualScene.DOWNLOAD_PLAY)
+            Fold3DSHomeItem.AppletKind.ESHOP -> openDualScene(DualScene.ESHOP)
+            Fold3DSHomeItem.AppletKind.NINTENDO_ZONE -> openDualScene(DualScene.NINTENDO_ZONE)
         }
+    }
+
+    /** Handles tapping the authentic 3DS Game Card Slot when no cartridge is currently inserted. */
+    private fun openGameCardSlotPicker() {
+        val ctx = requireContext()
+        val cartGames = currentGames.filter { !it.isSystemTitle && it.isInsertable }
+        if (cartGames.isEmpty()) {
+            GameFoldersDialogFragment().show(childFragmentManager, GameFoldersDialogFragment.TAG)
+            Toast.makeText(ctx, R.string.fold3ds_app_game_card_add_hint, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = cartGames.map { "🎴 ${it.title}" }.toTypedArray()
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_app_game_card)
+            .setItems(names) { _, which ->
+                val chosen = cartGames[which]
+                PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit {
+                    putString("insertedCartridge", chosen.path)
+                }
+                Fold3DSSoundEffects.playPinToggle(ctx)
+                rebuildHomeTiles(preferSelectId = "game:${chosen.path}:${chosen.titleId}")
+                Toast.makeText(ctx, getString(R.string.fold3ds_insert_cartridge) + ": ${chosen.title}", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton(R.string.fold3ds_applet_game_folders) { _, _ ->
+                GameFoldersDialogFragment().show(childFragmentManager, GameFoldersDialogFragment.TAG)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     // ==================== HOME MENU SETTINGS (3DS TOP-LEFT CORNER — DUAL SCREEN) ====================
@@ -2052,11 +2251,42 @@ class Fold3DSHomeFragment : Fragment() {
             is Fold3DSHomeItem.GameTile -> showGameOptionsDialog(item)
             is Fold3DSHomeItem.FolderTile -> showFolderOptionsDialog(item.folder)
             is Fold3DSHomeItem.BadgeTile -> showPlacedBadgeOptionsDialog(item)
-            is Fold3DSHomeItem.AppletTile -> showConsoleQuickMenu()
+            is Fold3DSHomeItem.AppletTile -> showAppletOptionsDialog(item)
             is Fold3DSHomeItem.EmptySlotTile -> {
                 if (openFolderId == null) showCreateFolderDialog() else showConsoleQuickMenu()
             }
         }
+    }
+
+    private fun showAppletOptionsDialog(tile: Fold3DSHomeItem.AppletTile) {
+        val ctx = requireContext()
+        val options = mutableListOf<Pair<String, () -> Unit>>(
+            getString(R.string.fold3ds_action_open) to {
+                Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                launchApplet(tile.kind)
+            }
+        )
+        val installedOfficial = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, tile.kind)
+        if (installedOfficial != null) {
+            options.add("🎮 启动官方 3DS 固件版（4× 高清）" to {
+                Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                launchGame(installedOfficial)
+            })
+        }
+        if (tile.kind != Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT) {
+            options.add(getString(R.string.fold3ds_move_icon_option) to {
+                startMoveMode(tile.stableId)
+            })
+        }
+        options.add(getString(R.string.fold3ds_action_quick_menu) to { showConsoleQuickMenu() })
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(tile.kind.titleRes)
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                options[which].second.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showCreateFolderDialog() {
