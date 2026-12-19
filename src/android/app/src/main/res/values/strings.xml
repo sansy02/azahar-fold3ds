@@ -1726,5 +1726,10 @@
     <string name="fold3ds_sound_pitch_fmt">Pitch %1$s×</string>
     <string name="fold3ds_sound_speed_fmt">Speed %1$s×</string>
     <string name="fold3ds_sound_reset_btn">Reset</string>
+    <string name="fold3ds_top_internet_pill">Internet</string>
+    <string name="fold3ds_back_btn">◀ Back</string>
+    <string name="fold3ds_back_home_btn">◀ HOME</string>
+    <string name="fold3ds_home_setting_change_theme">Change Theme</string>
+    <string name="fold3ds_home_bgm_toggle">HOME Ambient BGM (%1$s)</string>
 
 </resources>

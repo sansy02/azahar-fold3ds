@@ -33,6 +33,7 @@ object Fold3DSPreferences {
     private const val KEY_ORIENTATION_MODE = "fold3ds_orientation_mode"
     private const val KEY_HOME_FILTER = "fold3ds_home_filter"
     private const val KEY_SOUND_EFFECTS_ENABLED = "fold3ds_sound_effects_enabled"
+    private const val KEY_BGM_ENABLED = "fold3ds_bgm_enabled"
     private const val KEY_AUTO_HIDE_GAMEPAD = "fold3ds_auto_hide_gamepad"
     private const val KEY_HINGE_OFFSET_PCT = "fold3ds_hinge_offset_pct"
     private const val KEY_SHOULDER_OFFSET_PCT = "fold3ds_shoulder_offset_pct"
@@ -191,6 +192,13 @@ object Fold3DSPreferences {
 
     fun setSoundEffectsEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_SOUND_EFFECTS_ENABLED, enabled) }
+    }
+
+    fun isBgmEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BGM_ENABLED, true)
+
+    fun setBgmEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_BGM_ENABLED, enabled) }
     }
 
     fun isAutoHideControlsForGamepad(context: Context): Boolean =

@@ -53,6 +53,7 @@ object Fold3DSSoundEffects {
     @Volatile private var idClap: Int = 0
     @Volatile private var idWoodblock: Int = 0
     @Volatile private var idParakeet: Int = 0
+    @Volatile private var idBootChime: Int = 0
 
     fun ensureInitialized(context: Context) {
         if (!initialized.compareAndSet(false, true)) return
@@ -89,6 +90,7 @@ object Fold3DSSoundEffects {
                 idClap = loadSynth(pool, File(dir, "perc_clap.wav")) { synthesizeClap() }
                 idWoodblock = loadSynth(pool, File(dir, "perc_woodblock.wav")) { synthesizeWoodblock() }
                 idParakeet = loadSynth(pool, File(dir, "parakeet_chirp.wav")) { synthesizeParakeetChirp() }
+                idBootChime = loadSynth(pool, File(dir, "boot_chime.wav")) { synthesizeBootChime() }
             } catch (e: Throwable) {
                 Log.error("[Fold3DSSoundEffects] Init failed: ${e.message}")
             }
@@ -126,6 +128,8 @@ object Fold3DSSoundEffects {
     fun playPercussionWoodblock(context: Context) = play(context, idWoodblock, 0.60f)
 
     fun playParakeetChirp(context: Context) = play(context, idParakeet, 0.58f)
+
+    fun playBootChime(context: Context) = play(context, idBootChime, 0.50f)
 
     private fun play(context: Context, soundId: Int, volume: Float) {
         ensureInitialized(context)
@@ -469,6 +473,36 @@ object Fold3DSSoundEffects {
                 0.0
             }
             out[i] = toPcm16((chirp1 + chirp2) * 0.62)
+        }
+        return out
+    }
+
+    /** Airy, luminous Nintendo 3DS HOME Menu cold-wake crystalline chord! */
+    private fun synthesizeBootChime(): ShortArray {
+        val n = (SAMPLE_RATE * 0.62).toInt()
+        val out = ShortArray(n)
+        val notes = arrayOf(
+            Triple(0.000, 523.25, 0.42), // C5
+            Triple(0.045, 659.25, 0.45), // E5
+            Triple(0.095, 783.99, 0.48), // G5
+            Triple(0.150, 987.77, 0.46), // B5
+            Triple(0.205, 1174.66, 0.52) // D6 (glassy Cmaj9 wake shimmer)
+        )
+        for (i in 0 until n) {
+            val t = i.toDouble() / SAMPLE_RATE
+            var sum = 0.0
+            for ((start, freq, gain) in notes) {
+                val lt = t - start
+                if (lt >= 0.0) {
+                    val attack = (lt / 0.012).coerceAtMost(1.0)
+                    val decay = exp(-lt * 6.8)
+                    val wave = sin(TWO_PI * freq * lt) * 0.78 +
+                        sin(TWO_PI * freq * 2.0 * lt) * 0.16 +
+                        sin(TWO_PI * freq * 3.0 * lt) * 0.06
+                    sum += wave * attack * decay * gain
+                }
+            }
+            out[i] = toPcm16(sum * 0.42)
         }
         return out
     }

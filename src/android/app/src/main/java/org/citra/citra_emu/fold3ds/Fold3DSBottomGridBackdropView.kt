@@ -41,6 +41,15 @@ class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
             }
         }
 
+    /** Horizontal parallax shift (px) synced smoothly with Bottom Screen HOME icon scrolling! */
+    var parallaxScrollPx: Float = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -97,10 +106,11 @@ class Fold3DSBottomGridBackdropView @JvmOverloads constructor(
         }
         val step = 12f * dp
         val r = 0.9f * dp
+        val shiftX = ((-parallaxScrollPx * 0.35f) % step + step) % step
         var y = step * 0.5f
         while (y < h) {
-            var x = step * 0.5f
-            while (x < w) {
+            var x = shiftX - step * 0.5f
+            while (x < w + step) {
                 canvas.drawCircle(x, y, r, dotPaint)
                 x += step
             }

@@ -1324,5 +1324,10 @@
     <string name="fold3ds_sound_pitch_fmt">音调 %1$s×</string>
     <string name="fold3ds_sound_speed_fmt">速度 %1$s×</string>
     <string name="fold3ds_sound_reset_btn">重置</string>
+    <string name="fold3ds_top_internet_pill">互联网</string>
+    <string name="fold3ds_back_btn">◀ 返回</string>
+    <string name="fold3ds_back_home_btn">◀ 返回主菜单</string>
+    <string name="fold3ds_home_setting_change_theme">更换主题</string>
+    <string name="fold3ds_home_bgm_toggle">主菜单环境背景音乐（%1$s）</string>
 
     </resources>

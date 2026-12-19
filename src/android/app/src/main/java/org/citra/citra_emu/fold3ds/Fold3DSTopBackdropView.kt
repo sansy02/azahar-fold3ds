@@ -81,6 +81,15 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
     private var windBurstEndMs: Long = 0L
     private var windStrength: Float = 0f
 
+    /** Horizontal parallax shift (px) synced smoothly with Bottom Screen HOME icon scrolling! */
+    var parallaxScrollPx: Float = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     fun triggerWindBurst(strength: Float) {
         windStrength = strength.coerceIn(0.25f, 1.0f)
         windBurstEndMs = SystemClock.uptimeMillis() + 950L
@@ -297,7 +306,7 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             canvas.drawRect(0f, 0f, w, h, bgPaint)
             canvas.drawRect(0f, 0f, w, h, horizonPaint)
 
-            // 2. Subtle Nintendo 3DS fine dot lattice
+            // 2. Subtle Nintendo 3DS fine dot lattice with real horizontal scroll parallax!
             gridPaint.color = if (isDark) {
                 Color.argb(22, 130, 210, 255)
             } else {
@@ -305,10 +314,11 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             }
             val step = 16f * dp
             val dotR = 1.1f * dp
+            val shiftX = ((-parallaxScrollPx * 0.14f) % step + step) % step
             var y = step * 0.5f
             while (y < h) {
-                var x = step * 0.5f
-                while (x < w) {
+                var x = shiftX - step * 0.5f
+                while (x < w + step) {
                     canvas.drawCircle(x, y, dotR, gridPaint)
                     x += step
                 }
@@ -316,16 +326,19 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             }
         }
 
-        // 3. Soft drifting Nintendo 3DS ambient glossy bubbles
+        // 3. Soft drifting Nintendo 3DS ambient glossy bubbles (parallax linked!)
         val t = (SystemClock.uptimeMillis() - startTimeMs) / 1000f
         val accent = homeTheme.accentColor
         val orbRgb = if (isDark) Color.rgb(66, 200, 255) else Color.rgb(255, 255, 255)
         val ringRgb = if (isDark) Color.rgb(110, 224, 255) else accent
         bubbleRingPaint.strokeWidth = 1.1f * dp
+        val orbShiftX = ((-parallaxScrollPx * 0.22f) % (w * 1.4f))
 
         for (orb in orbs) {
             val angle = t * orb.speed + orb.phase
-            val cx = w * orb.baseX + cos(angle.toDouble()).toFloat() * 14f * dp
+            var cx = w * orb.baseX + orbShiftX + cos(angle.toDouble()).toFloat() * 14f * dp
+            while (cx < -w * 0.2f) cx += w * 1.4f
+            while (cx > w * 1.2f) cx -= w * 1.4f
             val cy = h * orb.baseY + sin((angle * 1.25f + PI / 3).toDouble()).toFloat() * 10f * dp
             val r = h * orb.radiusFraction
             val alpha = if (bmp != null) (orb.alpha * 0.45f).toInt() else orb.alpha
@@ -337,13 +350,7 @@ class Fold3DSTopBackdropView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, r, bubbleRingPaint)
         }
 
-        // 4. Subtle elliptical floor shadow under the floating 3D showcase icon
-        canvas.save()
-        canvas.scale(1f, 0.28f, w * 0.5f, h * 0.57f)
-        canvas.drawCircle(w * 0.5f, h * 0.57f, w * 0.14f, shadowPaint)
-        canvas.restore()
-
-        // 5. Breezy wind-streak ribbons when user blows into mic or swipes top screen!
+        // 4. Breezy wind-streak ribbons when user blows into mic or swipes top screen!
         val nowMs = SystemClock.uptimeMillis()
         if (nowMs < windBurstEndMs) {
             val remain = ((windBurstEndMs - nowMs) / 950f).coerceIn(0f, 1f)

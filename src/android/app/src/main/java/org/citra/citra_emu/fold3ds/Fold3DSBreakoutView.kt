@@ -118,6 +118,25 @@ class Fold3DSBreakoutView @JvmOverloads constructor(
         removeCallbacks(frameLoop)
     }
 
+    /** Allows bottom-screen touch slider or physical 3DS D-Pad/Circle Pad to steer the paddle! */
+    fun setPaddleNormalized(normX: Float) {
+        if (width <= 0) return
+        val half = paddleW * 0.5f
+        paddleX = (normX.coerceIn(0f, 1f) * width).coerceIn(half, (width - half).coerceAtLeast(half))
+    }
+
+    fun nudgePaddle(deltaNorm: Float) {
+        if (width <= 0) return
+        val curNorm = paddleX / width.toFloat()
+        setPaddleNormalized(curNorm + deltaNorm)
+    }
+
+    fun restartIfEnded() {
+        if (stageCleared || gameOver) {
+            startWithBookmarks(bookmarkTitles)
+        }
+    }
+
     private fun startLoop() {
         removeCallbacks(frameLoop)
         running = true
