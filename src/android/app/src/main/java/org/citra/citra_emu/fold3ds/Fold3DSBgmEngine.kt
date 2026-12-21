@@ -32,7 +32,7 @@ import org.citra.citra_emu.utils.Log
  * 2. **Automatically Extracted Official Nintendo 3DS System BGM** from the user's downloaded NUS
  *    NAND system titles (`HOME Menu 00040030`, `System Settings 00040010/0002x000`, `Nintendo eShop
  *    00040010/0002x900`, `Mii Maker 00040010/0002x700`) via [NativeLibrary.extractOfficialBgmFromTitle],
- *    plus automatic discovery of 3DS Theme ExtData (`BgmCache.bin` / `Themes/*/bgm.bcstm`) on SDMC!
+ *    plus automatic discovery of 3DS Theme ExtData (`BgmCache.bin` / `Themes/<theme>/bgm.bcstm`) on SDMC!
  * 3. **Seamless Built-In 3DS Ambient Fallback** (minimalist floating room ambience for HOME Menu,
  *    playful arpeggio groove for System Settings, breezy eShop/Mii Maker grooves) until official
  *    system files are downloaded or official audio is imported.
