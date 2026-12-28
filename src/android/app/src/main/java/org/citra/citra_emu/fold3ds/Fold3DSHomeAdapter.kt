@@ -344,10 +344,18 @@ class Fold3DSHomeAdapter(
                     iconView.colorFilter = null
                     iconView.imageTintList = null
                     iconView.setPadding(0, 0, 0, 0)
-                    iconView.scaleType = ImageView.ScaleType.FIT_CENTER
-                    cardContainer.background = null
-                    cardContainer.elevation = 2.5f * dp
-                    iconView.setImageBitmap(Fold3DSIconRenderer.renderAppletIcon(item.kind))
+                    val officialBmp = item.officialGame?.let { decodeGameIcon(it) }
+                    if (officialBmp != null) {
+                        iconView.scaleType = ImageView.ScaleType.CENTER_CROP
+                        cardContainer.setBackgroundResource(R.drawable.bg_fold3ds_tile_frame)
+                        cardContainer.elevation = 2.5f * dp
+                        iconView.setImageBitmap(officialBmp)
+                    } else {
+                        iconView.scaleType = ImageView.ScaleType.FIT_CENTER
+                        cardContainer.background = null
+                        cardContainer.elevation = 2.5f * dp
+                        iconView.setImageBitmap(Fold3DSIconRenderer.renderAppletIcon(item.kind))
+                    }
                     badgeView?.visibility = View.GONE
                 }
 

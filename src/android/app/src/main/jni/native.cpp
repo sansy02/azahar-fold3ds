@@ -696,6 +696,21 @@ jstring Java_org_citra_citra_1emu_NativeLibrary_getHomeMenuPath(JNIEnv* env,
     return ToJString(env, "");
 }
 
+jstring Java_org_citra_citra_1emu_NativeLibrary_getNandTitlePath(JNIEnv* env,
+                                                                 [[maybe_unused]] jobject obj,
+                                                                 jlong j_title_id) {
+    const u64 title_id = static_cast<u64>(j_title_id);
+    if (title_id == 0) {
+        return ToJString(env, "");
+    }
+    const std::string path =
+        Service::AM::GetTitleContentPath(Service::FS::MediaType::NAND, title_id);
+    if (!path.empty() && FileUtil::Exists(path)) {
+        return ToJString(env, path);
+    }
+    return ToJString(env, "");
+}
+
 jstring Java_org_citra_citra_1emu_NativeLibrary_getSdmcRootPath(JNIEnv* env,
                                                                 [[maybe_unused]] jobject obj) {
     return ToJString(env, FileUtil::GetUserPath(FileUtil::UserPath::SDMCDir));

@@ -241,7 +241,13 @@ data class Fold3DSGeometry(
         ): Fold3DSGeometry {
             val dp = density.coerceAtLeast(1f)
             val safeSideInset = max(cutoutLeft, cutoutRight)
-            val baseHingeHeight = (h * 0.024f).coerceIn(14f * dp, 24f * dp)
+            // Engineered cylindrical hinge barrel: purposefully sized to embed L / LT(ZL) / RT(ZR) / R
+            // flush inside the hinge when virtual controls are active, or slim classic barrel on gamepad.
+            val baseHingeHeight = if (hideVirtualControls) {
+                (h * 0.024f).coerceIn(14f * dp, 24f * dp)
+            } else {
+                (h * 0.048f * shoulderScale).coerceIn(30f * dp, 46f * dp)
+            }
 
             val hasValidHorizFold = isHorizontalFold && foldBounds != null &&
                 foldBounds.centerY().toFloat() in (h * 0.34f)..(h * 0.64f)
@@ -274,9 +280,9 @@ data class Fold3DSGeometry(
 
             // --- TOP SHELL HALF ---
             val topBezelPad = (min(w, h) * 0.012f).coerceIn(6f * dp, 14f * dp)
-            val topOuterTop = max(max(h * 0.036f, 16f * dp), cutoutTop + 8f * dp)
-            val topOuterBottom = hingeRect.top - max(h * (if (isHalfOpened) 0.026f else 0.020f), 10f * dp)
-            val availTopH = (topOuterBottom - topOuterTop).coerceAtLeast(120f)
+            val topOuterTop = max(max(h * 0.032f, 14f * dp), cutoutTop + 6f * dp) + topBezelPad
+            val topOuterBottom = hingeRect.top - topBezelPad - max(h * (if (isHalfOpened) 0.014f else 0.008f), 4f * dp)
+            val availTopH = (topOuterBottom - topOuterTop).coerceAtLeast(100f)
             val minSideBezel = if (hideVirtualControls) {
                 max(max(w * 0.040f, 18f * dp), safeSideInset + 8f * dp)
             } else {
@@ -325,51 +331,59 @@ data class Fold3DSGeometry(
                 sliderTop + sliderH
             )
 
-            // Minimal non-skeuomorphic L / R shoulder pads mounted right on the HINGE edges
-            val shoulderEdgeMargin = max(7f * dp, safeSideInset + 4f * dp)
-            val lBaseW = (w * 0.145f).coerceIn(58f * dp, 122f * dp) * shoulderScale
-            val lBaseH = (h * 0.068f).coerceIn(38f * dp, 72f * dp) * shoulderScale
-            val shoulderShift = (shoulderOffsetPct / 100f) * h
-            val lTop = (hingeRect.centerY() - lBaseH * 0.5f + shoulderShift)
-                .coerceIn(topOuterTop, h - lBaseH - 64f * dp)
-            val lRect = RectF(
-                shoulderEdgeMargin,
-                lTop,
-                shoulderEdgeMargin + lBaseW,
-                lTop + lBaseH
-            )
-            val rRect = RectF(
-                w - shoulderEdgeMargin - lBaseW,
-                lTop,
-                w - shoulderEdgeMargin,
-                lTop + lBaseH
-            )
+            // Hinge-embedded mechanical shoulder triggers: [ L ] [ LT/ZL ] ··· (LEDs) ··· [ RT/ZR ] [ R ]
+            val shoulderEdgeMargin = max(6f * dp, safeSideInset + 4f * dp)
+            val usableHingeW = (w - shoulderEdgeMargin * 2f).coerceAtLeast(160f * dp)
+            val hingePadV = (hingeRect.height() * 0.11f).coerceIn(2.5f * dp, 4.5f * dp)
+            val shoulderNudge = (shoulderOffsetPct / 100f) * hingeRect.height() * 0.45f
+            val minTrigTop = min(topBezelRect.bottom + 1f * dp, hingeRect.top + hingePadV)
+            val maxTrigTop = max(minTrigTop + 1f, h - 64f * dp)
+            val trigTop = (hingeRect.top + hingePadV + shoulderNudge).coerceIn(minTrigTop, maxTrigTop)
+            val trigBot = (hingeRect.bottom - hingePadV + shoulderNudge)
+                .coerceAtLeast(trigTop + 20f * dp)
+            val trigGap = (w * 0.010f).coerceIn(4f * dp, 9f * dp)
 
+            val lRect: RectF
+            val rRect: RectF
             val zlRect: RectF?
             val zrRect: RectF?
             if (showZlZr && !hideVirtualControls) {
-                val zW = min(
-                    lBaseW * 0.78f,
-                    (topBezelRect.left - shoulderEdgeMargin * 1.5f).coerceAtLeast(36f * dp)
-                )
-                val zH = lBaseH * 0.68f
-                val zBottom = (lRect.top - 8f * dp).coerceAtLeast(zH + 8f * dp)
-                val zTop = zBottom - zH
-                zlRect = RectF(shoulderEdgeMargin, zTop, shoulderEdgeMargin + zW, zBottom)
-                zrRect = RectF(w - shoulderEdgeMargin - zW, zTop, w - shoulderEdgeMargin, zBottom)
+                val centerBarrelW = (usableHingeW * 0.24f).coerceIn(74f * dp, 180f * dp)
+                val sideSpan = ((usableHingeW - centerBarrelW) * 0.5f).coerceAtLeast(56f * dp)
+                val lW = (sideSpan - trigGap) * 0.52f
+                val zW = (sideSpan - trigGap) * 0.48f
+                lRect = RectF(shoulderEdgeMargin, trigTop, shoulderEdgeMargin + lW, trigBot)
+                zlRect = RectF(lRect.right + trigGap, trigTop, lRect.right + trigGap + zW, trigBot)
+                rRect = RectF(w - shoulderEdgeMargin - lW, trigTop, w - shoulderEdgeMargin, trigBot)
+                zrRect = RectF(rRect.left - trigGap - zW, trigTop, rRect.left - trigGap, trigBot)
             } else {
+                val lW = (usableHingeW * 0.22f * shoulderScale).coerceIn(64f * dp, 146f * dp)
+                lRect = RectF(shoulderEdgeMargin, trigTop, shoulderEdgeMargin + lW, trigBot)
+                rRect = RectF(w - shoulderEdgeMargin - lW, trigTop, w - shoulderEdgeMargin, trigBot)
                 zlRect = null
                 zrRect = null
             }
 
-            // Hinge status LEDs (Power emerald + Wi-Fi cyan) on the right side of the hinge barrel
-            val ledRadius = (hingeRect.height() * 0.16f).coerceIn(2.2f * dp, 4.0f * dp)
-            val powerLedCenter = PointF(w - max(w * 0.055f, safeSideInset + 16f * dp), hingeRect.centerY())
-            val wifiLedCenter = PointF(powerLedCenter.x - max(w * 0.032f, 14f * dp), hingeRect.centerY())
+            // Hinge status LEDs: centered neatly inside the middle hinge barrel segment when triggers are embedded
+            val ledRadius = if (hideVirtualControls) {
+                (hingeRect.height() * 0.16f).coerceIn(2.2f * dp, 4.0f * dp)
+            } else {
+                (hingeRect.height() * 0.11f).coerceIn(2.2f * dp, 3.8f * dp)
+            }
+            val powerLedCenter: PointF
+            val wifiLedCenter: PointF
+            if (hideVirtualControls) {
+                powerLedCenter = PointF(w - max(w * 0.055f, safeSideInset + 16f * dp), hingeRect.centerY())
+                wifiLedCenter = PointF(powerLedCenter.x - max(w * 0.032f, 14f * dp), hingeRect.centerY())
+            } else {
+                val ledHalfGap = (w * 0.018f).coerceIn(9f * dp, 16f * dp)
+                wifiLedCenter = PointF(w * 0.5f - ledHalfGap, hingeRect.centerY())
+                powerLedCenter = PointF(w * 0.5f + ledHalfGap, hingeRect.centerY())
+            }
 
             // --- BOTTOM SHELL HALF ---
-            val chinHeight = max((h * 0.064f).coerceIn(34f * dp, 58f * dp), cutoutBottom + 32f * dp)
-            val deckTop = hingeRect.bottom + max(h * (if (isHalfOpened) 0.022f else 0.014f), 6f * dp)
+            val chinHeight = max((h * 0.062f).coerceIn(32f * dp, 54f * dp), cutoutBottom + 30f * dp)
+            val deckTop = hingeRect.bottom + max(h * (if (isHalfOpened) 0.018f else 0.012f), 6f * dp)
             val deckBottom = h - chinHeight
             val deckHeight = (deckBottom - deckTop).coerceAtLeast(140f)
 
@@ -537,7 +551,11 @@ data class Fold3DSGeometry(
             val bezelPad = 6f * dp
             val topMargin = max(max(h * 0.042f, 24f * dp), cutoutTop + 10f * dp)
             val chinHeight = max(44f * dp, cutoutBottom + 36f * dp)
-            val hingeHeight = (h * 0.017f).coerceIn(11f * dp, 18f * dp)
+            val hingeHeight = if (hideVirtualControls) {
+                (h * 0.017f).coerceIn(11f * dp, 18f * dp)
+            } else {
+                (h * 0.038f * shoulderScale).coerceIn(26f * dp, 38f * dp)
+            }
             val userHingeShift = (hingeOffsetPct / 100f) * h
 
             // Detect vertical Flip clamshell foldables (horizontal crease right near middle of tall screen)
@@ -640,28 +658,36 @@ data class Fold3DSGeometry(
                 )
             }
 
-            // Minimal hinge-level L / R pads on cover / flip screen
-            val edgeMargin = 6f * dp
-            val lW = (w * 0.21f * shoulderScale).coerceIn(48f * dp, 96f * dp)
-            val lH = (34f * dp * shoulderScale).coerceIn(28f * dp, 52f * dp)
-            val shoulderShift = (shoulderOffsetPct / 100f) * h
-            val lTop = (hingeRect.centerY() - lH * 0.5f + shoulderShift)
-                .coerceIn(topMargin, h - chinHeight - lH)
-            val lRect = RectF(edgeMargin, lTop, edgeMargin + lW, lTop + lH)
-            val rRect = RectF(w - edgeMargin - lW, lTop, w - edgeMargin, lTop + lH)
-            val zlRect = if (showZlZr && !hideVirtualControls) {
-                val zH = lH * 0.78f
-                val zTop = (lRect.top - 6f * dp - zH).coerceAtLeast(edgeMargin)
-                RectF(edgeMargin, zTop, edgeMargin + lW * 0.72f, zTop + zH)
+            // Hinge-embedded mechanical L / LT(ZL) / RT(ZR) / R triggers on cover / flip screen
+            val edgeMargin = 5f * dp
+            val usableW = (w - edgeMargin * 2f).coerceAtLeast(140f * dp)
+            val padV = (hingeRect.height() * 0.11f).coerceIn(2f * dp, 4f * dp)
+            val shoulderNudge = (shoulderOffsetPct / 100f) * hingeRect.height() * 0.40f
+            val minTTop = min(topMargin, hingeRect.top + padV)
+            val maxTTop = max(minTTop + 1f, h - chinHeight - 22f * dp)
+            val tTop = (hingeRect.top + padV + shoulderNudge).coerceIn(minTTop, maxTTop)
+            val tBot = (hingeRect.bottom - padV + shoulderNudge).coerceAtLeast(tTop + 18f * dp)
+            val gap = (w * 0.012f).coerceIn(3.5f * dp, 6f * dp)
+
+            val lRect: RectF
+            val rRect: RectF
+            val zlRect: RectF?
+            val zrRect: RectF?
+            if (showZlZr && !hideVirtualControls) {
+                val centerW = (usableW * 0.18f).coerceIn(38f * dp, 72f * dp)
+                val sideSpan = ((usableW - centerW) * 0.5f).coerceAtLeast(44f * dp)
+                val lW = (sideSpan - gap) * 0.52f
+                val zW = (sideSpan - gap) * 0.48f
+                lRect = RectF(edgeMargin, tTop, edgeMargin + lW, tBot)
+                zlRect = RectF(lRect.right + gap, tTop, lRect.right + gap + zW, tBot)
+                rRect = RectF(w - edgeMargin - lW, tTop, w - edgeMargin, tBot)
+                zrRect = RectF(rRect.left - gap - zW, tTop, rRect.left - gap, tBot)
             } else {
-                null
-            }
-            val zrRect = if (showZlZr && !hideVirtualControls) {
-                val zH = lH * 0.78f
-                val zTop = (rRect.top - 6f * dp - zH).coerceAtLeast(edgeMargin)
-                RectF(w - edgeMargin - lW * 0.72f, zTop, w - edgeMargin, zTop + zH)
-            } else {
-                null
+                val lW = (usableW * 0.25f * shoulderScale).coerceIn(48f * dp, 96f * dp)
+                lRect = RectF(edgeMargin, tTop, edgeMargin + lW, tBot)
+                rRect = RectF(w - edgeMargin - lW, tTop, w - edgeMargin, tBot)
+                zlRect = null
+                zrRect = null
             }
 
             // Full-width physical controls deck underneath the bottom screen
@@ -729,8 +755,16 @@ data class Fold3DSGeometry(
             val cameraRadius = 3.5f * dp
             val cameraCenter = PointF(w * 0.5f, (topBezelRect.top * 0.55f).coerceAtLeast(cutoutTop + 6f * dp))
             val ledRadius = 2.4f * dp
-            val powerLedCenter = PointF(w - 16f * dp, hingeRect.centerY())
-            val wifiLedCenter = PointF(w - 28f * dp, hingeRect.centerY())
+            val powerLedCenter = if (hideVirtualControls) {
+                PointF(w - 16f * dp, hingeRect.centerY())
+            } else {
+                PointF(w * 0.5f + 7f * dp, hingeRect.centerY())
+            }
+            val wifiLedCenter = if (hideVirtualControls) {
+                PointF(w - 28f * dp, hingeRect.centerY())
+            } else {
+                PointF(w * 0.5f - 7f * dp, hingeRect.centerY())
+            }
 
             return Fold3DSGeometry(
                 viewWidth = viewWidthSafe(w),

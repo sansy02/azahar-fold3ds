@@ -131,6 +131,7 @@ class Fold3DSHomeFragment : Fragment() {
 
     private var currentGames: List<Game> = emptyList()
     private var currentGridRows: Int = 3
+    private var currentHomeFilter: Int = Fold3DSPreferences.FILTER_ALL
     private var openFolderId: String? = null
     private var movingItemId: String? = null
     private var lastLaunchElapsedMs: Long = 0L
@@ -261,6 +262,7 @@ class Fold3DSHomeFragment : Fragment() {
         Fold3DSBgmEngine.extractOfficialBgmsAsync(ctx, forceRescan = false)
 
         currentGridRows = getActiveGridRows()
+        currentHomeFilter = Fold3DSPreferences.getHomeFilter(ctx)
         micBlowDetector = Fold3DSMicBlowDetector(ctx) { strength ->
             triggerBannerSpinImpulse(strength)
         }
@@ -306,6 +308,7 @@ class Fold3DSHomeFragment : Fragment() {
                     systemFilesViewModel.shouldRefresh.collect { refreshed ->
                         if (refreshed && isAdded) {
                             systemFilesViewModel.setShouldRefresh(false)
+                            Fold3DSNativeAppsCatalog.clearNandCache()
                             gamesViewModel.setShouldSwapData(true)
                             rebuildHomeTiles()
                             Fold3DSNotificationsStore.post(
@@ -348,6 +351,7 @@ class Fold3DSHomeFragment : Fragment() {
 
         Fold3DSHomeMenuHelper.ensureFirstLaunch4xAndChineseDefaults(ctx)
         Fold3DSDesktopState.ensureLoaded(ctx)
+        Fold3DSNativeAppsCatalog.clearNandCache()
 
         (activity as? MainActivity)?.setFold3DSImmersiveMode(true)
         binding.fold3dsHomeShell.reloadPreferences()
@@ -515,6 +519,10 @@ class Fold3DSHomeFragment : Fragment() {
                 override fun onOpenOfficialBgmManager() {
                     if (isAdded && _binding != null) openDualScene(DualScene.ESHOP_BGM)
                 }
+
+                override fun onLaunchRealHomeMenu() {
+                    if (isAdded) launchReal3DSHomeMenu()
+                }
             }
         )
 
@@ -657,11 +665,13 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun officialRomLauncherFor(kind: Fold3DSHomeItem.AppletKind): (() -> Unit)? {
-        val installed = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, kind) ?: return null
+        val ctx = context ?: return null
+        val installed = Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(ctx, currentGames, kind)
+            ?: return null
         return {
             if (isAdded) {
                 Fold3DSSoundEffects.playConfirmLaunch(requireContext())
-                launchGame(installed)
+                launchOfficialSystemTitle(installed)
             }
         }
     }
@@ -885,6 +895,8 @@ class Fold3DSHomeFragment : Fragment() {
                     NativeLibrary.ButtonType.DPAD_DOWN -> moveGridSelection(dRow = 1, dCol = 0)
                     NativeLibrary.ButtonType.DPAD_LEFT -> moveGridSelection(dRow = 0, dCol = -1)
                     NativeLibrary.ButtonType.DPAD_RIGHT -> moveGridSelection(dRow = 0, dCol = 1)
+                    NativeLibrary.ButtonType.BUTTON_ZL -> stepHomeCategory(-1)
+                    NativeLibrary.ButtonType.BUTTON_ZR -> stepHomeCategory(1)
                     NativeLibrary.ButtonType.BUTTON_A -> activateSelectedItem()
                     NativeLibrary.ButtonType.BUTTON_B -> handleBackOrJumpHome()
                     NativeLibrary.ButtonType.BUTTON_X -> cycleGridZoom()
@@ -894,7 +906,7 @@ class Fold3DSHomeFragment : Fragment() {
                     }
                     NativeLibrary.ButtonType.BUTTON_START -> {
                         Fold3DSSoundEffects.playConfirmLaunch(ctx)
-                        openSystemSettingsHub()
+                        openOriginalAzaharSettings()
                     }
                 }
             }
@@ -973,13 +985,13 @@ class Fold3DSHomeFragment : Fragment() {
         binding.bottomScreenContainer.layoutParams = botParams
 
         val dp = g.density
-        val contextBarPx = if (openFolderId != null || movingItemId != null) (24f * dp).roundToInt() else 0
-        val reservedBarsPx = ((31f + 22f + 30f + 8f) * dp).roundToInt() + contextBarPx
-        val availGridH = (botH - reservedBarsPx).coerceAtLeast(90)
+        // Top header (29) + Category/Context bar (23) + Floating title (22) + Page dots (11) + Bottom dock (29) + padding (6)
+        val reservedBarsPx = (120f * dp).roundToInt()
+        val availGridH = (botH - reservedBarsPx).coerceAtLeast(86)
         val maxTilePx = when (currentGridRows) {
-            1 -> (156f * dp).roundToInt()
-            2 -> (116f * dp).roundToInt()
-            else -> (108f * dp).roundToInt()
+            1 -> (150f * dp).roundToInt()
+            2 -> (112f * dp).roundToInt()
+            else -> (104f * dp).roundToInt()
         }
         val minTilePx = (24f * dp).roundToInt()
         val computedTileSize = (availGridH / currentGridRows).coerceIn(minTilePx, maxTilePx)
@@ -1044,6 +1056,7 @@ class Fold3DSHomeFragment : Fragment() {
                     gridScrollXAccumulator += dx
                     binding.topBackdropView.parallaxScrollPx = gridScrollXAccumulator
                     binding.bottomBackdropView.parallaxScrollPx = gridScrollXAccumulator
+                    updateHomePageDots()
                 }
             }
         })
@@ -1078,9 +1091,22 @@ class Fold3DSHomeFragment : Fragment() {
             showGameSearchDialog()
         }
 
-        // Subtle Bottom L+R Camera Shortcut Pill
-        binding.btnBottomQuickCam.setOnClickListener {
-            triggerQuickCameraFromLR()
+        // DDSCitra-inspired 4-Category HOME Tab Strip (also switchable via Hinge LT / RT!)
+        binding.tabCatAll.setOnClickListener { selectHomeCategory(Fold3DSPreferences.FILTER_ALL) }
+        binding.tabCatGames.setOnClickListener { selectHomeCategory(Fold3DSPreferences.FILTER_GAMES) }
+        binding.tabCatSystem.setOnClickListener { selectHomeCategory(Fold3DSPreferences.FILTER_SYSTEM) }
+        binding.tabCatTools.setOnClickListener { selectHomeCategory(Fold3DSPreferences.FILTER_TOOLS) }
+
+        // Direct 1-tap Original 3DS HOME Menu & Original Azahar Settings pills in bottom dock
+        binding.btnBottomReal3ds.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiConfirm()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
+            launchReal3DSHomeMenu()
+        }
+        binding.btnBottomAzaharSettings.setOnClickListener {
+            binding.fold3dsHomeShell.haptics.playUiTick()
+            Fold3DSSoundEffects.playConfirmLaunch(requireContext())
+            openOriginalAzaharSettings()
         }
 
         // Top-left authentic 3DS HOME Menu Settings
@@ -1134,8 +1160,13 @@ class Fold3DSHomeFragment : Fragment() {
             binding.btn3dsAppletMiiverse,
             binding.btn3dsZoomOut,
             binding.btn3dsZoomIn,
+            binding.tabCatAll,
+            binding.tabCatGames,
+            binding.tabCatSystem,
+            binding.tabCatTools,
             binding.buttonTileOptions,
-            binding.btnBottomQuickCam,
+            binding.btnBottomReal3ds,
+            binding.btnBottomAzaharSettings,
             binding.buttonTileLaunch
         )
 
@@ -1355,12 +1386,32 @@ class Fold3DSHomeFragment : Fragment() {
         val visibleGames = currentGames.filter { !Fold3DSHomeMenuHelper.isHomeMenuTitleId(it.titleId) }
         val gameByStableId = visibleGames.associateBy { "game:${it.path}:${it.titleId}" }
 
+        fun makeAppletTile(kind: Fold3DSHomeItem.AppletKind): Fold3DSHomeItem.AppletTile {
+            val official = if (Fold3DSNativeAppsCatalog.supportsOfficialRomLaunch(kind)) {
+                Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(ctx, visibleGames, kind)
+            } else {
+                null
+            }
+            return Fold3DSHomeItem.AppletTile(kind = kind, officialGame = official)
+        }
+
         val activeFolder = openFolderId?.let { fId ->
             Fold3DSDesktopState.folders.firstOrNull { it.id == fId }
         }
         if (openFolderId != null && activeFolder == null) {
             openFolderId = null
         }
+
+        val insertedPath = appPrefs.getString("insertedCartridge", "").orEmpty()
+        val insertedGame = if (insertedPath.isNotEmpty()) {
+            visibleGames.firstOrNull { it.path == insertedPath }
+        } else {
+            null
+        }
+        val regularGames = visibleGames.filter { !it.isSystemTitle }.sortedWith(comparator)
+        val extraSystemApps = visibleGames.filter {
+            it.isSystemTitle && Fold3DSNativeAppsCatalog.appletKindForSystemTitleId(it.titleId) == null
+        }.sortedWith(comparator)
 
         val list: List<Fold3DSHomeItem> = if (activeFolder != null) {
             // Inside a Nintendo 3DS Folder: render items in the folder's custom order
@@ -1373,81 +1424,150 @@ class Fold3DSHomeFragment : Fragment() {
                     )
                 }
             }
-        } else {
-            // Main HOME Menu: 1:1 Authentic Factory Nintendo 3DS Built-In Apps + User Games + Folders + Badges
-            val itemPool = LinkedHashMap<String, Fold3DSHomeItem>()
-
-            // 1. Slot #0: Authentic 3DS Game Card Slot (shows inserted cartridge live, or empty slot!)
-            val insertedPath = appPrefs.getString("insertedCartridge", "").orEmpty()
-            val insertedGame = if (insertedPath.isNotEmpty()) {
-                visibleGames.firstOrNull { it.path == insertedPath }
-            } else {
-                null
+        } else when (currentHomeFilter) {
+            Fold3DSPreferences.FILTER_GAMES -> {
+                // DDSCitra Games Tab: Game Card Slot + User Games + Folders (clean, clutter-free!)
+                val out = mutableListOf<Fold3DSHomeItem>()
+                if (insertedGame != null) {
+                    out.add(
+                        Fold3DSHomeItem.GameTile(
+                            game = insertedGame,
+                            isPinned = pinnedKeys.contains(pinKeyFor(insertedGame)),
+                            isGiftWrapped = false
+                        )
+                    )
+                } else {
+                    out.add(Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT))
+                }
+                for (g in regularGames) {
+                    if (insertedGame != null && g.path == insertedGame.path && g.titleId == insertedGame.titleId) continue
+                    val sid = "game:${g.path}:${g.titleId}"
+                    if (!Fold3DSDesktopState.isItemInAnyFolder(sid)) {
+                        out.add(
+                            Fold3DSHomeItem.GameTile(
+                                game = g,
+                                isPinned = pinnedKeys.contains(pinKeyFor(g)),
+                                isGiftWrapped = Fold3DSDesktopState.isGiftWrapped(ctx, sid)
+                            )
+                        )
+                    }
+                }
+                for (folder in Fold3DSDesktopState.folders) {
+                    val validCount = folder.itemIds.count { gameByStableId.containsKey(it) }
+                    out.add(Fold3DSHomeItem.FolderTile(folder, validCount))
+                }
+                out
             }
-            if (insertedGame != null) {
-                val sid = "game:${insertedGame.path}:${insertedGame.titleId}"
-                itemPool[sid] = Fold3DSHomeItem.GameTile(
-                    game = insertedGame,
-                    isPinned = pinnedKeys.contains(pinKeyFor(insertedGame)),
-                    isGiftWrapped = false
-                )
-            } else {
-                val slotTile = Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT)
-                itemPool[slotTile.stableId] = slotTile
-            }
 
-            // 2. All remaining 12 Factory Native Nintendo 3DS Built-In Software Apps (ALL 100% clickable & playable!)
-            for (kind in Fold3DSNativeAppsCatalog.FACTORY_DESKTOP_APPS) {
-                if (kind == Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT) continue
-                val tile = Fold3DSHomeItem.AppletTile(kind)
-                itemPool[tile.stableId] = tile
-            }
-
-            // 3. Regular user games + any extra installed system titles not already mapped in our native catalog
-            val regularGames = visibleGames.filter { !it.isSystemTitle }.sortedWith(comparator)
-            val extraSystemApps = visibleGames.filter {
-                it.isSystemTitle && Fold3DSNativeAppsCatalog.appletKindForSystemTitleId(it.titleId) == null
-            }.sortedWith(comparator)
-            for (g in regularGames + extraSystemApps) {
-                if (insertedGame != null && g.path == insertedGame.path && g.titleId == insertedGame.titleId) continue
-                val sid = "game:${g.path}:${g.titleId}"
-                if (!Fold3DSDesktopState.isItemInAnyFolder(sid)) {
-                    itemPool[sid] = Fold3DSHomeItem.GameTile(
-                        game = g,
-                        isPinned = pinnedKeys.contains(pinKeyFor(g)),
-                        isGiftWrapped = Fold3DSDesktopState.isGiftWrapped(ctx, sid)
+            Fold3DSPreferences.FILTER_SYSTEM -> {
+                // Official Nintendo 3DS System Apps Tab (Real 3DS HOME Menu + Real 3DS Firmware Apps!)
+                val out = mutableListOf<Fold3DSHomeItem>()
+                for (kind in Fold3DSNativeAppsCatalog.OFFICIAL_3DS_SYSTEM_APPS) {
+                    out.add(makeAppletTile(kind))
+                }
+                for (g in extraSystemApps) {
+                    val sid = "game:${g.path}:${g.titleId}"
+                    out.add(
+                        Fold3DSHomeItem.GameTile(
+                            game = g,
+                            isPinned = pinnedKeys.contains(pinKeyFor(g)),
+                            isGiftWrapped = false
+                        )
                     )
                 }
+                out
             }
 
-            // 4. Folders
-            for (folder in Fold3DSDesktopState.folders) {
-                val validCount = folder.itemIds.count { gameByStableId.containsKey(it) }
-                itemPool[folder.id] = Fold3DSHomeItem.FolderTile(folder, validCount)
+            Fold3DSPreferences.FILTER_TOOLS -> {
+                // Azahar-RF Native Tools & Original Settings Tab
+                Fold3DSNativeAppsCatalog.AZAHAR_TOOL_APPS.map { makeAppletTile(it) }
             }
 
-            // 5. Placed Decorative Badges
-            for (placed in Fold3DSDesktopState.placedBadges) {
-                Fold3DSBadges.byId(placed.badgeId)?.let { b ->
-                    itemPool[placed.instanceId] = Fold3DSHomeItem.BadgeTile(placed, b)
-                }
-            }
+            else -> {
+                // FILTER_ALL (DDSCitra + Real 3DS unified desktop):
+                // Slot #0 Card Slot -> Real 3DS HOME -> User Games & Folders FIRST -> Original 3DS System Apps & Azahar Settings!
+                val itemPool = LinkedHashMap<String, Fold3DSHomeItem>()
 
-            // Respect user's manual ordering from Fold3DSDesktopState.homeOrder first!
-            val ordered = mutableListOf<Fold3DSHomeItem>()
-            val used = HashSet<String>()
-            for (id in Fold3DSDesktopState.homeOrder) {
-                itemPool[id]?.let {
-                    ordered.add(it)
-                    used.add(id)
+                // 1. Slot #0: Authentic 3DS Game Card Slot (shows inserted cartridge live, or empty slot)
+                if (insertedGame != null) {
+                    val sid = "game:${insertedGame.path}:${insertedGame.titleId}"
+                    itemPool[sid] = Fold3DSHomeItem.GameTile(
+                        game = insertedGame,
+                        isPinned = pinnedKeys.contains(pinKeyFor(insertedGame)),
+                        isGiftWrapped = false
+                    )
+                } else {
+                    val slotTile = Fold3DSHomeItem.AppletTile(Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT)
+                    itemPool[slotTile.stableId] = slotTile
                 }
-            }
-            for ((id, item) in itemPool) {
-                if (used.add(id)) {
-                    ordered.add(item)
+
+                // 2. Original Nintendo 3DS HOME Menu right up front!
+                val realHomeTile = makeAppletTile(Fold3DSHomeItem.AppletKind.REAL_HOME_MENU)
+                itemPool[realHomeTile.stableId] = realHomeTile
+
+                // 3. Regular user games (Pinned & Recent first so games appear right on Page 1 like DDSCitra!)
+                for (g in regularGames) {
+                    if (insertedGame != null && g.path == insertedGame.path && g.titleId == insertedGame.titleId) continue
+                    val sid = "game:${g.path}:${g.titleId}"
+                    if (!Fold3DSDesktopState.isItemInAnyFolder(sid)) {
+                        itemPool[sid] = Fold3DSHomeItem.GameTile(
+                            game = g,
+                            isPinned = pinnedKeys.contains(pinKeyFor(g)),
+                            isGiftWrapped = Fold3DSDesktopState.isGiftWrapped(ctx, sid)
+                        )
+                    }
                 }
+
+                // 4. Folders
+                for (folder in Fold3DSDesktopState.folders) {
+                    val validCount = folder.itemIds.count { gameByStableId.containsKey(it) }
+                    itemPool[folder.id] = Fold3DSHomeItem.FolderTile(folder, validCount)
+                }
+
+                // 5. Original 3DS System Settings + Original Azahar Settings + All remaining 3DS native apps
+                for (kind in Fold3DSNativeAppsCatalog.FACTORY_DESKTOP_APPS) {
+                    if (kind == Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT ||
+                        kind == Fold3DSHomeItem.AppletKind.REAL_HOME_MENU
+                    ) continue
+                    val tile = makeAppletTile(kind)
+                    itemPool[tile.stableId] = tile
+                }
+
+                // 6. Any extra installed system titles not mapped in our catalog
+                for (g in extraSystemApps) {
+                    val sid = "game:${g.path}:${g.titleId}"
+                    if (!Fold3DSDesktopState.isItemInAnyFolder(sid)) {
+                        itemPool[sid] = Fold3DSHomeItem.GameTile(
+                            game = g,
+                            isPinned = pinnedKeys.contains(pinKeyFor(g)),
+                            isGiftWrapped = Fold3DSDesktopState.isGiftWrapped(ctx, sid)
+                        )
+                    }
+                }
+
+                // 7. Placed Decorative Badges
+                for (placed in Fold3DSDesktopState.placedBadges) {
+                    Fold3DSBadges.byId(placed.badgeId)?.let { b ->
+                        itemPool[placed.instanceId] = Fold3DSHomeItem.BadgeTile(placed, b)
+                    }
+                }
+
+                // Respect user's manual ordering from Fold3DSDesktopState.homeOrder first!
+                val ordered = mutableListOf<Fold3DSHomeItem>()
+                val used = HashSet<String>()
+                for (id in Fold3DSDesktopState.homeOrder) {
+                    itemPool[id]?.let {
+                        ordered.add(it)
+                        used.add(id)
+                    }
+                }
+                for ((id, item) in itemPool) {
+                    if (used.add(id)) {
+                        ordered.add(item)
+                    }
+                }
+                ordered
             }
-            ordered
         }
 
         val minCols = when (currentGridRows) {
@@ -1467,8 +1587,88 @@ class Fold3DSHomeFragment : Fragment() {
         }
 
         updateContextBar()
+        updateCategoryTabsUi()
         adapter.submitItems(padded, keepSelectionId = prevId)
         updateTopBannerForSelectedItem()
+        updateHomePageDots()
+    }
+
+    private fun stepHomeCategory(delta: Int) {
+        if (openFolderId != null || movingItemId != null) return
+        val next = (currentHomeFilter + delta + 4) % 4
+        selectHomeCategory(next)
+    }
+
+    private fun selectHomeCategory(filter: Int) {
+        if (filter == currentHomeFilter && openFolderId == null) return
+        val ctx = context ?: return
+        currentHomeFilter = filter.coerceIn(Fold3DSPreferences.FILTER_ALL, Fold3DSPreferences.FILTER_TOOLS)
+        Fold3DSPreferences.setHomeFilter(ctx, currentHomeFilter)
+        openFolderId = null
+        gridScrollXAccumulator = 0f
+        binding.topBackdropView.parallaxScrollPx = 0f
+        binding.bottomBackdropView.parallaxScrollPx = 0f
+        binding.fold3dsHomeShell.haptics.playUiTick()
+        Fold3DSSoundEffects.playCursorMove(ctx)
+        rebuildHomeTiles()
+        binding.homeGridRecycler.scrollToPosition(0)
+        adapter.setSelectedIndex(0)
+        updateTopBannerForSelectedItem()
+        updateHomePageDots()
+    }
+
+    private fun updateCategoryTabsUi() {
+        if (_binding == null || !isAdded) return
+        val ctx = requireContext()
+        val isDark = Fold3DSPreferences.getHomeTheme(ctx).resolveDark(Fold3DSPreferences.getSkin(ctx))
+        val tabs = arrayOf(
+            Fold3DSPreferences.FILTER_ALL to binding.tabCatAll,
+            Fold3DSPreferences.FILTER_GAMES to binding.tabCatGames,
+            Fold3DSPreferences.FILTER_SYSTEM to binding.tabCatSystem,
+            Fold3DSPreferences.FILTER_TOOLS to binding.tabCatTools
+        )
+        for ((id, tv) in tabs) {
+            val active = id == currentHomeFilter
+            if (active) {
+                tv.setBackgroundResource(R.drawable.bg_3ds_bottom_bar_btn_primary)
+                tv.setTextColor(Color.WHITE)
+            } else {
+                tv.setBackgroundResource(
+                    if (isDark) R.drawable.bg_3ds_top_tab_dark else R.drawable.bg_fold3ds_pill
+                )
+                tv.setTextColor(if (isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#475569"))
+            }
+        }
+        val hintColor = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#64748B")
+        binding.textCatLtHint.setTextColor(hintColor)
+        binding.textCatRtHint.setTextColor(hintColor)
+    }
+
+    private fun updateHomePageDots() {
+        if (_binding == null || !isAdded) return
+        val total = adapter.itemCount
+        val rows = gridLayoutManager.spanCount.coerceAtLeast(1)
+        val totalCols = ((total + rows - 1) / rows).coerceAtLeast(1)
+        val visibleCols = (binding.homeGridRecycler.width / adapter.tileSizePx.coerceAtLeast(1)).coerceAtLeast(3)
+        val pageCount = ((totalCols + visibleCols - 1) / visibleCols).coerceIn(1, 9)
+        val firstVisible = gridLayoutManager.findFirstVisibleItemPosition().coerceAtLeast(0)
+        val curCol = firstVisible / rows
+        val curPage = (curCol / visibleCols).coerceIn(0, pageCount - 1)
+        val dots = buildString {
+            for (i in 0 until pageCount) {
+                if (i > 0) append(' ')
+                append(if (i == curPage) '●' else '○')
+            }
+        }
+        binding.textHomePageDots.text = dots
+    }
+
+    private fun formatCompactPlayTime(seconds: Long): String? {
+        if (seconds < 60L) return null
+        val mins = seconds / 60L
+        val hrs = mins / 60L
+        val remMins = mins % 60L
+        return if (hrs > 0L) "⏱ ${hrs}h ${remMins}m" else "⏱ ${mins}m"
     }
 
     private fun updateContextBar() {
@@ -1479,17 +1679,20 @@ class Fold3DSHomeFragment : Fragment() {
         }
         when {
             carry != null -> {
+                binding.barHomeCategoryTabs.visibility = View.GONE
                 binding.barFolderOrMove.visibility = View.VISIBLE
                 binding.textContextBarTitle.setText(R.string.fold3ds_move_mode_banner)
                 binding.btnContextBarAction.setText(R.string.fold3ds_move_cancel)
             }
             activeFolder != null -> {
+                binding.barHomeCategoryTabs.visibility = View.GONE
                 binding.barFolderOrMove.visibility = View.VISIBLE
                 binding.textContextBarTitle.text = "📁 ${activeFolder.name} (${activeFolder.itemIds.size})"
                 binding.btnContextBarAction.setText(R.string.fold3ds_folder_back_home)
             }
             else -> {
                 binding.barFolderOrMove.visibility = View.GONE
+                binding.barHomeCategoryTabs.visibility = View.VISIBLE
             }
         }
     }
@@ -1522,8 +1725,10 @@ class Fold3DSHomeFragment : Fragment() {
                     stage.showcaseBitmap = Fold3DSIconRenderer.renderGiftBoxIcon()
                     stage.badgeGlyph = null
                     stage.isGiftBoxMode = true
+                    stage.isGameCardMode = false
                     stage.titleText = giftTitle
                     stage.subtitleText = getString(R.string.fold3ds_gift_box_desc)
+                    stage.metaPills = emptyList()
                     binding.textFloatingTitlePill.text = giftTitle
                     if (movingItemId == null) {
                         binding.buttonTileLaunch.setText(R.string.fold3ds_gift_unwrap_action)
@@ -1541,16 +1746,28 @@ class Fold3DSHomeFragment : Fragment() {
                         ?: Fold3DSIconRenderer.renderAppletIcon(Fold3DSHomeItem.AppletKind.GAME_FOLDERS)
                     stage.badgeGlyph = null
                     stage.isGiftBoxMode = false
+                    stage.isGameCardMode = true
                     stage.titleText = "$prefix$displayTitle"
                     binding.textFloatingTitlePill.text = "$prefix$displayTitle"
 
-                    val parts = mutableListOf<String>()
-                    if (game.company.isNotEmpty()) parts.add(game.company)
-                    if (game.regions.isNotEmpty()) parts.add(game.regions)
+                    val pills = mutableListOf<String>()
                     val perGameScale = Fold3DSHomeMenuHelper.getPerGameResolutionScale(game.titleId)
                     val activeScale = if (perGameScale > 0) perGameScale else defaultScale
-                    parts.add("${activeScale}×")
-                    stage.subtitleText = parts.joinToString(" · ")
+                    pills.add("${activeScale}× HD")
+                    if (game.isSystemTitle) pills.add(getString(R.string.fold3ds_pill_official_3ds))
+                    if (game.company.isNotEmpty()) pills.add(game.company.take(14))
+                    val playedSec = if (game.titleId != 0L) {
+                        try {
+                            NativeLibrary.playTimeManagerGetPlayTime(game.titleId)
+                        } catch (_: Throwable) {
+                            0L
+                        }
+                    } else {
+                        0L
+                    }
+                    formatCompactPlayTime(playedSec)?.let { pills.add(it) }
+                    stage.metaPills = pills
+                    stage.subtitleText = pills.joinToString(" · ")
                     if (movingItemId == null) {
                         binding.buttonTileLaunch.setText(R.string.fold3ds_action_launch)
                         binding.buttonTileOptions.setText(R.string.fold3ds_action_options)
@@ -1566,8 +1783,10 @@ class Fold3DSHomeFragment : Fragment() {
                 )
                 stage.badgeGlyph = null
                 stage.isGiftBoxMode = false
+                stage.isGameCardMode = false
                 stage.titleText = item.folder.name
                 stage.subtitleText = getString(R.string.fold3ds_folder_subtitle, item.itemCount)
+                stage.metaPills = listOf(getString(R.string.fold3ds_folder_subtitle, item.itemCount))
                 binding.textFloatingTitlePill.text = "📁 ${item.folder.name}"
                 if (movingItemId == null) {
                     binding.buttonTileLaunch.setText(R.string.fold3ds_action_open)
@@ -1581,8 +1800,10 @@ class Fold3DSHomeFragment : Fragment() {
                 stage.badgeGlyph = item.badge.symbol
                 stage.badgeColor = item.badge.bgStart
                 stage.isGiftBoxMode = false
+                stage.isGameCardMode = false
                 stage.titleText = badgeTitle
                 stage.subtitleText = getString(R.string.fold3ds_badge_tile_desc)
+                stage.metaPills = emptyList()
                 binding.textFloatingTitlePill.text = "${item.badge.symbol} $badgeTitle"
                 if (movingItemId == null) {
                     binding.buttonTileLaunch.setText(R.string.fold3ds_badges_manage_btn)
@@ -1591,18 +1812,61 @@ class Fold3DSHomeFragment : Fragment() {
             }
 
             is Fold3DSHomeItem.AppletTile -> {
-                val title = getString(item.kind.titleRes)
-                stage.showcaseBitmap = Fold3DSIconRenderer.renderAppletIcon(item.kind)
+                val official = item.officialGame
+                val officialBmp = official?.let { Fold3DSHomeAdapter.decodeGameIcon(it) }
+                val title = if (official != null && official.title.isNotBlank() &&
+                    item.kind != Fold3DSHomeItem.AppletKind.ESHOP
+                ) {
+                    official.title
+                } else {
+                    getString(item.kind.titleRes)
+                }
+                stage.showcaseBitmap = officialBmp ?: Fold3DSIconRenderer.renderAppletIcon(item.kind)
                 stage.badgeGlyph = null
                 stage.isGiftBoxMode = false
+                stage.isGameCardMode = officialBmp != null
                 stage.titleText = title
-                val hasOfficial = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, item.kind) != null
-                val baseSub = getString(item.kind.subtitleRes)
-                stage.subtitleText = if (hasOfficial) "$baseSub · 官方固件已就绪" else baseSub
                 binding.textFloatingTitlePill.text = title
+
+                val pills = mutableListOf<String>()
+                when (item.kind) {
+                    Fold3DSHomeItem.AppletKind.REAL_HOME_MENU -> {
+                        val best = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx)
+                        if (best != null) {
+                            pills.add("${getString(R.string.fold3ds_pill_official_3ds)} · ${best.displayLabel}")
+                            pills.add("${defaultScale}× HD")
+                        } else {
+                            pills.add(getString(R.string.fold3ds_pill_download_nus))
+                        }
+                    }
+                    Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> {
+                        pills.add(getString(R.string.fold3ds_pill_azahar_native))
+                        pills.add("Azahar-RF")
+                    }
+                    else -> {
+                        if (official != null && Fold3DSNativeAppsCatalog.shouldLaunchOfficialDirectly(item.kind)) {
+                            pills.add(getString(R.string.fold3ds_pill_official_3ds))
+                            pills.add("${defaultScale}× HD")
+                        } else if (Fold3DSNativeAppsCatalog.shouldLaunchOfficialDirectly(item.kind)) {
+                            pills.add(getString(R.string.fold3ds_pill_builtin_fallback))
+                        } else {
+                            pills.add(getString(item.kind.subtitleRes).take(18))
+                        }
+                    }
+                }
+                stage.metaPills = pills
+                stage.subtitleText = getString(item.kind.subtitleRes)
                 if (movingItemId == null) {
-                    binding.buttonTileLaunch.setText(R.string.fold3ds_action_open)
-                    binding.buttonTileOptions.setText(R.string.fold3ds_action_quick_menu)
+                    binding.buttonTileLaunch.setText(
+                        if (item.kind == Fold3DSHomeItem.AppletKind.REAL_HOME_MENU ||
+                            (official != null && Fold3DSNativeAppsCatalog.shouldLaunchOfficialDirectly(item.kind))
+                        ) {
+                            R.string.fold3ds_action_launch
+                        } else {
+                            R.string.fold3ds_action_open
+                        }
+                    )
+                    binding.buttonTileOptions.setText(R.string.fold3ds_action_options)
                 }
             }
 
@@ -1611,8 +1875,10 @@ class Fold3DSHomeFragment : Fragment() {
                 stage.showcaseBitmap = null
                 stage.badgeGlyph = null
                 stage.isGiftBoxMode = false
+                stage.isGameCardMode = false
                 stage.titleText = ""
                 stage.subtitleText = ""
+                stage.metaPills = emptyList()
                 binding.textFloatingTitlePill.text = title
                 if (movingItemId == null) {
                     binding.buttonTileLaunch.setText(R.string.fold3ds_applet_game_folders)
@@ -1812,33 +2078,110 @@ class Fold3DSHomeFragment : Fragment() {
     }
 
     private fun openSystemFilesApplet() {
-        // Unified single OS: keep NUS download & system file management so official 3DS system
-        // software (Mii Maker, Face Raiders, AR Games, Plaza, Camera, Sound, etc.) run on desktop,
-        // without offering any redundant second Nintendo HOME Menu screen!
-        val options = arrayOf(
-            getString(R.string.fold3ds_sys_action_download_nus),
-            getString(R.string.fold3ds_applet_system_manage)
-        )
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.fold3ds_applet_download_sys)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> findNavController().navigate(
-                        R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
-                    )
-                    1 -> findNavController().navigate(
-                        R.id.action_fold3dsHomeFragment_to_systemFilesFragment
-                    )
+        val ctx = requireContext()
+        val installedMenus = Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(ctx)
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        if (installedMenus.isNotEmpty()) {
+            val best = installedMenus.first()
+            options.add(
+                getString(R.string.fold3ds_launch_real_home_option, best.displayLabel) to {
+                    launchReal3DSHomeMenu(best)
                 }
+            )
+        }
+        options.add(
+            getString(R.string.fold3ds_sys_action_download_nus) to {
+                findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment)
+            }
+        )
+        options.add(
+            getString(R.string.fold3ds_applet_system_manage) to {
+                findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesFragment)
+            }
+        )
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_applet_download_sys)
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                options[which].second.invoke()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Boots the REAL original Nintendo 3DS HOME Menu (4x HD + Chinese defaults) or opens NUS downloader. */
+    private fun launchReal3DSHomeMenu(explicitMenu: Fold3DSHomeMenuHelper.InstalledHomeMenu? = null) {
+        val ctx = requireContext()
+        val target = explicitMenu ?: Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx)
+        if (target == null) {
+            Toast.makeText(ctx, R.string.fold3ds_real_home_need_nus_toast, Toast.LENGTH_LONG).show()
+            findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment)
+            return
+        }
+        Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(ctx, target)
+        val homeGame = Fold3DSHomeMenuHelper.createHomeMenuGame(ctx, target)
+        launchGame(homeGame)
+    }
+
+    /** Boots an official installed Nintendo 3DS firmware title (00040010...) at 4x HD & auto-region. */
+    private fun launchOfficialSystemTitle(game: Game) {
+        val ctx = requireContext()
+        Fold3DSHomeMenuHelper.applySystemTitleLaunchDefaults(ctx, game)
+        launchGame(game)
+    }
+
+    /** Opens Azahar's REAL original Android SettingsActivity directly (no custom replica wrapper). */
+    private fun openOriginalAzaharSettings() {
+        val ctx = requireContext()
+        SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
+    }
+
+    /** Opens the REAL original Nintendo 3DS System Settings ROM if installed, else guides to NUS / Azahar Settings. */
+    private fun openOriginal3DSSystemSettings() {
+        val ctx = requireContext()
+        val official = Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(
+            ctx,
+            currentGames,
+            Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS
+        )
+        if (official != null) {
+            launchOfficialSystemTitle(official)
+            return
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.fold3ds_app_system_settings_3ds)
+            .setMessage(R.string.fold3ds_real_sysset_need_nus_msg)
+            .setPositiveButton(R.string.fold3ds_sys_action_download_nus) { _, _ ->
+                findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment)
+            }
+            .setNeutralButton(R.string.fold3ds_applet_azahar_settings) { _, _ ->
+                openOriginalAzaharSettings()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
     private fun launchApplet(kind: Fold3DSHomeItem.AppletKind) {
+        val ctx = requireContext()
         val mainActivity = activity as? MainActivity
+
+        // First-class rule: for EVERY official Nintendo 3DS built-in system app, if the official NUS
+        // firmware title is installed, launch the REAL original Nintendo 3DS interface directly!
+        if (Fold3DSNativeAppsCatalog.shouldLaunchOfficialDirectly(kind)) {
+            if (kind == Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS) {
+                openOriginal3DSSystemSettings()
+                return
+            }
+            val official = Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(ctx, currentGames, kind)
+            if (official != null) {
+                launchOfficialSystemTitle(official)
+                return
+            }
+        }
+
         when (kind) {
-            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> openSystemSettingsHub()
+            Fold3DSHomeItem.AppletKind.REAL_HOME_MENU -> launchReal3DSHomeMenu()
+            Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS -> openOriginal3DSSystemSettings()
+            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> openOriginalAzaharSettings()
             Fold3DSHomeItem.AppletKind.DOWNLOAD_SYSTEM_FILES -> {
                 findNavController().navigate(
                     R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment
@@ -1869,9 +2212,16 @@ class Fold3DSHomeFragment : Fragment() {
                     R.id.action_fold3dsHomeFragment_to_gamesFragment
                 )
             }
+            Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT -> openGameCardSlotPicker()
+            else -> launchBuiltinFallbackApplet(kind)
+        }
+    }
+
+    /** Opens our offline built-in dual-screen version (used before NUS download or from Options menu). */
+    private fun launchBuiltinFallbackApplet(kind: Fold3DSHomeItem.AppletKind) {
+        when (kind) {
             Fold3DSHomeItem.AppletKind.CAMERA_3DS -> openCameraApplet()
             Fold3DSHomeItem.AppletKind.SOUND_3DS -> openSoundApplet()
-            Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT -> openGameCardSlotPicker()
             Fold3DSHomeItem.AppletKind.HEALTH_SAFETY -> openDualScene(DualScene.HEALTH_SAFETY)
             Fold3DSHomeItem.AppletKind.MII_MAKER -> openDualScene(DualScene.MII_MAKER)
             Fold3DSHomeItem.AppletKind.MII_PLAZA -> openDualScene(DualScene.MII_PLAZA)
@@ -1881,6 +2231,8 @@ class Fold3DSHomeFragment : Fragment() {
             Fold3DSHomeItem.AppletKind.DOWNLOAD_PLAY -> openDualScene(DualScene.DOWNLOAD_PLAY)
             Fold3DSHomeItem.AppletKind.ESHOP -> openDualScene(DualScene.ESHOP)
             Fold3DSHomeItem.AppletKind.NINTENDO_ZONE -> openDualScene(DualScene.NINTENDO_ZONE)
+            Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS -> openSystemSettingsHub()
+            else -> Unit
         }
     }
 
@@ -2260,20 +2612,63 @@ class Fold3DSHomeFragment : Fragment() {
 
     private fun showAppletOptionsDialog(tile: Fold3DSHomeItem.AppletTile) {
         val ctx = requireContext()
-        val options = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.fold3ds_action_open) to {
-                Fold3DSSoundEffects.playConfirmLaunch(ctx)
-                launchApplet(tile.kind)
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+
+        if (tile.kind == Fold3DSHomeItem.AppletKind.REAL_HOME_MENU) {
+            val installedMenus = Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(ctx)
+            if (installedMenus.isNotEmpty()) {
+                for (menu in installedMenus) {
+                    options.add(
+                        getString(R.string.fold3ds_launch_real_home_option, menu.displayLabel) to {
+                            Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                            launchReal3DSHomeMenu(menu)
+                        }
+                    )
+                }
             }
-        )
-        val installedOfficial = Fold3DSNativeAppsCatalog.findInstalledOfficialTitle(currentGames, tile.kind)
-        if (installedOfficial != null) {
-            options.add("🎮 启动官方 3DS 固件版（4× 高清）" to {
-                Fold3DSSoundEffects.playConfirmLaunch(ctx)
-                launchGame(installedOfficial)
+            options.add(getString(R.string.fold3ds_sys_action_download_nus) to {
+                findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment)
             })
+            options.add(getString(R.string.fold3ds_applet_system_manage) to {
+                findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesFragment)
+            })
+        } else {
+            val installedOfficial = tile.officialGame
+                ?: Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(ctx, currentGames, tile.kind)
+
+            if (installedOfficial != null && Fold3DSNativeAppsCatalog.supportsOfficialRomLaunch(tile.kind)) {
+                options.add(getString(R.string.fold3ds_option_launch_official_3ds) to {
+                    Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                    launchOfficialSystemTitle(installedOfficial)
+                })
+                if (tile.kind != Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS) {
+                    options.add(getString(R.string.fold3ds_option_open_builtin) to {
+                        Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                        launchBuiltinFallbackApplet(tile.kind)
+                    })
+                }
+                if (installedOfficial.titleId != 0L) {
+                    options.add(getString(R.string.application_settings) to {
+                        val gameId = String.format("%016X", installedOfficial.titleId)
+                        SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, gameId, installedOfficial.title)
+                    })
+                }
+            } else {
+                options.add(getString(R.string.fold3ds_action_open) to {
+                    Fold3DSSoundEffects.playConfirmLaunch(ctx)
+                    launchApplet(tile.kind)
+                })
+                if (Fold3DSNativeAppsCatalog.supportsOfficialRomLaunch(tile.kind)) {
+                    options.add(getString(R.string.fold3ds_sys_action_download_nus) to {
+                        findNavController().navigate(R.id.action_fold3dsHomeFragment_to_systemFilesDownloadFragment)
+                    })
+                }
+            }
         }
-        if (tile.kind != Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT) {
+
+        if (tile.kind != Fold3DSHomeItem.AppletKind.GAME_CARD_SLOT &&
+            currentHomeFilter == Fold3DSPreferences.FILTER_ALL
+        ) {
             options.add(getString(R.string.fold3ds_move_icon_option) to {
                 startMoveMode(tile.stableId)
             })
@@ -2393,9 +2788,11 @@ class Fold3DSHomeFragment : Fragment() {
         })
 
         // Move / Folder organization
-        options.add(getString(R.string.fold3ds_move_icon_option) to {
-            startMoveMode(tile.stableId)
-        })
+        if (openFolderId != null || currentHomeFilter == Fold3DSPreferences.FILTER_ALL) {
+            options.add(getString(R.string.fold3ds_move_icon_option) to {
+                startMoveMode(tile.stableId)
+            })
+        }
 
         val curFolderId = openFolderId
         if (curFolderId != null) {
@@ -2619,10 +3016,21 @@ class Fold3DSHomeFragment : Fragment() {
             getString(R.string.fold3ds_sort_switch_recent)
         }
 
-        val options = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.fold3ds_home_settings_title) to { showHomeMenuSettingsSheet() },
-            getString(R.string.fold3ds_create_folder_btn) to { showCreateFolderDialog() },
-            getString(R.string.fold3ds_search_title) to { showGameSearchDialog() },
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        val bestHome = Fold3DSHomeMenuHelper.findBestInstalledHomeMenu(ctx)
+        if (bestHome != null) {
+            options.add(
+                getString(R.string.fold3ds_launch_real_home_option, bestHome.displayLabel) to {
+                    launchReal3DSHomeMenu(bestHome)
+                }
+            )
+        }
+        options.add(getString(R.string.fold3ds_applet_azahar_settings) to { openOriginalAzaharSettings() })
+        options.add(getString(R.string.fold3ds_app_system_settings_3ds) to { openOriginal3DSSystemSettings() })
+        options.add(getString(R.string.fold3ds_home_settings_title) to { showHomeMenuSettingsSheet() })
+        options.add(getString(R.string.fold3ds_create_folder_btn) to { showCreateFolderDialog() })
+        options.add(getString(R.string.fold3ds_search_title) to { showGameSearchDialog() })
+        options.add(
             sortToggleLabel to {
                 val next = if (sortMode == Fold3DSPreferences.SORT_RECENT) {
                     Fold3DSPreferences.SORT_TITLE
@@ -2632,21 +3040,20 @@ class Fold3DSHomeFragment : Fragment() {
                 Fold3DSPreferences.setHomeSortMode(ctx, next)
                 Fold3DSSoundEffects.playCursorMove(ctx)
                 rebuildHomeTiles()
-            },
-            getString(R.string.fold3ds_sysset_title) to { openSystemSettingsHub() },
-            getString(R.string.fold3ds_applet_camera) to { openCameraApplet() },
-            getString(R.string.fold3ds_applet_sound) to { openSoundApplet() },
-            getString(R.string.fold3ds_applet_azahar_settings) to {
-                SettingsActivity.launch(ctx, SettingsFile.FILE_NAME_CONFIG, "", "")
-            },
+            }
+        )
+        options.add(getString(R.string.fold3ds_applet_shell_settings) to { openFold3DSSettings() })
+        options.add(
             getString(R.string.fold3ds_applet_game_folders) to {
                 GameFoldersDialogFragment().show(childFragmentManager, GameFoldersDialogFragment.TAG)
-            },
+            }
+        )
+        options.add(
             getString(R.string.fold3ds_applet_install_cia) to {
                 (activity as? MainActivity)?.ciaFileInstaller?.launch(true)
-            },
-            getString(R.string.fold3ds_applet_download_sys) to { openSystemFilesApplet() }
+            }
         )
+        options.add(getString(R.string.fold3ds_applet_download_sys) to { openSystemFilesApplet() })
         if (GpuDriverHelper.supportsCustomDriverLoading()) {
             options.add(
                 getString(R.string.fold3ds_applet_gpu_driver) to {
@@ -2718,7 +3125,16 @@ class Fold3DSHomeFragment : Fragment() {
                 if (_binding != null) binding.viewShutterFlash.visibility = View.GONE
             }
             .start()
-        openCameraApplet()
+        val officialCam = Fold3DSNativeAppsCatalog.resolveInstalledOfficialGame(
+            ctx,
+            currentGames,
+            Fold3DSHomeItem.AppletKind.CAMERA_3DS
+        )
+        if (officialCam != null) {
+            launchOfficialSystemTitle(officialCam)
+        } else {
+            openCameraApplet()
+        }
     }
 
     private fun openCameraApplet() {
@@ -2819,7 +3235,11 @@ class Fold3DSHomeFragment : Fragment() {
             binding.btn3dsZoomIn.setTextColor(Color.parseColor("#E2E8F0"))
             binding.buttonTileOptions.setBackgroundResource(R.drawable.bg_3ds_bottom_bar_btn_secondary_dark)
             binding.buttonTileOptions.setTextColor(Color.parseColor("#E2E8F0"))
-            binding.btnBottomQuickCam.setTextColor(Color.parseColor("#CBD5E1"))
+            binding.btnBottomReal3ds.setBackgroundResource(R.drawable.bg_3ds_top_tab_dark)
+            binding.btnBottomReal3ds.setTextColor(Color.parseColor("#38BDF8"))
+            binding.btnBottomAzaharSettings.setBackgroundResource(R.drawable.bg_3ds_top_tab_dark)
+            binding.btnBottomAzaharSettings.setTextColor(Color.parseColor("#E2E8F0"))
+            binding.textHomePageDots.setTextColor(Color.parseColor("#94A3B8"))
         } else {
             binding.topStatusBar.setBackgroundColor(Color.parseColor("#38FFFFFF"))
             binding.viewTopStatusDivider.setBackgroundColor(Color.parseColor("#280B1B2E"))
@@ -2835,8 +3255,13 @@ class Fold3DSHomeFragment : Fragment() {
             binding.btn3dsZoomIn.setTextColor(Color.parseColor("#25405A"))
             binding.buttonTileOptions.setBackgroundResource(R.drawable.bg_3ds_bottom_bar_btn_secondary)
             binding.buttonTileOptions.setTextColor(Color.parseColor("#1F4060"))
-            binding.btnBottomQuickCam.setTextColor(Color.parseColor("#475569"))
+            binding.btnBottomReal3ds.setBackgroundResource(R.drawable.bg_fold3ds_pill)
+            binding.btnBottomReal3ds.setTextColor(Color.parseColor("#0284C7"))
+            binding.btnBottomAzaharSettings.setBackgroundResource(R.drawable.bg_fold3ds_pill)
+            binding.btnBottomAzaharSettings.setTextColor(Color.parseColor("#475569"))
+            binding.textHomePageDots.setTextColor(Color.parseColor("#64748B"))
         }
+        updateCategoryTabsUi()
     }
 
     private fun updateStepsCoinsPill(animated: Boolean) {

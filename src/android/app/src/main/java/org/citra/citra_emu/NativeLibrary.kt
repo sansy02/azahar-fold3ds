@@ -286,6 +286,8 @@ object NativeLibrary {
 
     external fun getHomeMenuPath(region: Int): String
 
+    external fun getNandTitlePath(titleId: Long): String
+
     external fun getSdmcRootPath(): String
 
     external fun extractOfficialBgmFromTitle(titleId: Long, outPath: String): Boolean

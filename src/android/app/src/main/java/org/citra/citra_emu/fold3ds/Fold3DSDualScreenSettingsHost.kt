@@ -67,6 +67,7 @@ class Fold3DSDualScreenSettingsHost(
         fun onRefreshTopStatus()
         fun onRefreshHomeGrid(selectId: String? = null)
         fun onOpenOfficialBgmManager()
+        fun onLaunchRealHomeMenu()
     }
 
     private val dp: Float get() = context.resources.displayMetrics.density
@@ -318,6 +319,15 @@ class Fold3DSDualScreenSettingsHost(
                 Fold3DSBgmEngine.start(context, if (dark) Fold3DSBgmEngine.Mode.HOME_DARK else Fold3DSBgmEngine.Mode.HOME_LIGHT)
             }
             renderHomeSettingsBottom()
+        }
+        add3DSListRow(list, "🏠 " + context.getString(R.string.fold3ds_app_real_home_menu)) {
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            callbacks.onCloseToHome()
+            callbacks.onLaunchRealHomeMenu()
+        }
+        add3DSListRow(list, "⚙️ " + context.getString(R.string.fold3ds_applet_azahar_settings)) {
+            Fold3DSSoundEffects.playConfirmLaunch(context)
+            SettingsActivity.launch(context, SettingsFile.FILE_NAME_CONFIG, "", "")
         }
         add3DSListRow(list, "📸 " + context.getString(R.string.fold3ds_home_setting_screenshot)) {
             Fold3DSSoundEffects.playCursorMove(context)
@@ -611,7 +621,7 @@ class Fold3DSDualScreenSettingsHost(
         }
         val stage = Fold3DS3DBannerStageView(context).apply {
             isDarkTheme = false
-            showcaseBitmap = Fold3DSIconRenderer.renderAppletIcon(Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS)
+            showcaseBitmap = Fold3DSIconRenderer.renderAppletIcon(Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS)
             titleText = context.getString(R.string.fold3ds_sysset_title)
             subtitleText = Fold3DSFriendsStore.getMyNickname()
         }

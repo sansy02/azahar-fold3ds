@@ -294,13 +294,110 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- DDSCitra-inspired Sleek 4-Category HOME Tab Strip (LT / RT switches tabs!) -->
+            <LinearLayout
+                android:id="@+id/bar_home_category_tabs"
+                android:layout_width="match_parent"
+                android:layout_height="21dp"
+                android:layout_marginHorizontal="6dp"
+                android:layout_marginTop="1.5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/text_cat_lt_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:paddingHorizontal="3dp"
+                    android:text="LT"
+                    android:textColor="#64748B"
+                    android:textSize="7.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_cat_all"
+                    android:layout_width="0dp"
+                    android:layout_height="19dp"
+                    android:layout_marginHorizontal="1.5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/fold3ds_tab_all"
+                    android:textColor="#0284C7"
+                    android:textSize="8.8sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_cat_games"
+                    android:layout_width="0dp"
+                    android:layout_height="19dp"
+                    android:layout_marginHorizontal="1.5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/fold3ds_tab_games"
+                    android:textColor="#475569"
+                    android:textSize="8.8sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_cat_system"
+                    android:layout_width="0dp"
+                    android:layout_height="19dp"
+                    android:layout_marginHorizontal="1.5dp"
+                    android:layout_weight="1.15"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/fold3ds_tab_system"
+                    android:textColor="#475569"
+                    android:textSize="8.8sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tab_cat_tools"
+                    android:layout_width="0dp"
+                    android:layout_height="19dp"
+                    android:layout_marginHorizontal="1.5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/fold3ds_tab_tools"
+                    android:textColor="#475569"
+                    android:textSize="8.8sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/text_cat_rt_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:paddingHorizontal="3dp"
+                    android:text="RT"
+                    android:textColor="#64748B"
+                    android:textSize="7.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
             <!-- Contextual Bar: Shown ONLY inside a Folder OR while Moving an Icon -->
             <LinearLayout
                 android:id="@+id/bar_folder_or_move"
                 android:layout_width="match_parent"
                 android:layout_height="21dp"
                 android:layout_marginHorizontal="6dp"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1.5dp"
                 android:background="@drawable/bg_fold3ds_pill"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
@@ -362,11 +459,23 @@
                 android:paddingHorizontal="6dp"
                 android:paddingVertical="3dp" />
 
-            <!-- Authentic 3DS Curved Twin Bottom Action Tabs + Subtle L+R Camera Prompt -->
+            <!-- Subtle Nintendo 3DS / DDSCitra Horizontal Page Indicator -->
+            <TextView
+                android:id="@+id/text_home_page_dots"
+                android:layout_width="match_parent"
+                android:layout_height="11dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.22"
+                android:textColor="#64748B"
+                android:textSize="7.5sp"
+                tools:text="● ○ ○" />
+
+            <!-- Authentic 3DS Curved Twin Bottom Action Tabs + Direct Original 3DS & Azahar Settings Quick Pills -->
             <LinearLayout
                 android:id="@+id/bottom_action_dock"
                 android:layout_width="match_parent"
-                android:layout_height="29dp"
+                android:layout_height="28dp"
                 android:gravity="bottom"
                 android:orientation="horizontal"
                 android:paddingHorizontal="5dp">
@@ -374,9 +483,9 @@
                 <TextView
                     android:id="@+id/button_tile_options"
                     android:layout_width="0dp"
-                    android:layout_height="27dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
+                    android:layout_height="26dp"
+                    android:layout_marginEnd="3dp"
+                    android:layout_weight="0.92"
                     android:background="@drawable/bg_3ds_bottom_bar_btn_secondary"
                     android:clickable="true"
                     android:ellipsize="end"
@@ -385,13 +494,13 @@
                     android:maxLines="1"
                     android:text="@string/fold3ds_action_options"
                     android:textColor="#1F4060"
-                    android:textSize="10.5sp"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/btn_bottom_quick_cam"
+                    android:id="@+id/btn_bottom_real_3ds"
                     android:layout_width="wrap_content"
-                    android:layout_height="24dp"
+                    android:layout_height="23dp"
                     android:layout_marginHorizontal="2dp"
                     android:layout_marginBottom="1dp"
                     android:background="@drawable/bg_fold3ds_pill"
@@ -399,17 +508,33 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:paddingHorizontal="6dp"
-                    android:text="L+R 📷"
-                    android:textColor="#64748B"
+                    android:text="@string/fold3ds_quick_real_3ds_pill"
+                    android:textColor="#0284C7"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_bottom_azahar_settings"
+                    android:layout_width="wrap_content"
+                    android:layout_height="23dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_marginBottom="1dp"
+                    android:background="@drawable/bg_fold3ds_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="@string/fold3ds_quick_azahar_pill"
+                    android:textColor="#475569"
                     android:textSize="8.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/button_tile_launch"
                     android:layout_width="0dp"
-                    android:layout_height="27dp"
-                    android:layout_marginStart="4dp"
-                    android:layout_weight="1.35"
+                    android:layout_height="26dp"
+                    android:layout_marginStart="3dp"
+                    android:layout_weight="1.22"
                     android:background="@drawable/bg_3ds_bottom_bar_btn_primary"
                     android:clickable="true"
                     android:ellipsize="end"
@@ -418,7 +543,7 @@
                     android:maxLines="1"
                     android:text="@string/fold3ds_action_launch"
                     android:textColor="#FFFFFFFF"
-                    android:textSize="11sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

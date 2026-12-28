@@ -467,11 +467,15 @@ class Fold3DSShellView @JvmOverloads constructor(
         drawHinge(canvas, g, dp)
 
         if (!g.hideVirtualControls) {
-            // 5. Minimal hinge-level L / R (and optional ZL / ZR) touch zones
-            drawShoulderPad(canvas, g.lRect, "L", NativeLibrary.ButtonType.TRIGGER_L, dp)
-            drawShoulderPad(canvas, g.rRect, "R", NativeLibrary.ButtonType.TRIGGER_R, dp)
-            g.zlRect?.let { drawShoulderPad(canvas, it, "ZL", NativeLibrary.ButtonType.BUTTON_ZL, dp) }
-            g.zrRect?.let { drawShoulderPad(canvas, it, "ZR", NativeLibrary.ButtonType.BUTTON_ZR, dp) }
+            // 5. Hinge-embedded mechanical L / LT(ZL) / RT(ZR) / R shoulder triggers
+            drawHingeEmbeddedTrigger(canvas, g.lRect, "L", null, NativeLibrary.ButtonType.TRIGGER_L, dp, isOuter = true)
+            drawHingeEmbeddedTrigger(canvas, g.rRect, "R", null, NativeLibrary.ButtonType.TRIGGER_R, dp, isOuter = true)
+            g.zlRect?.let {
+                drawHingeEmbeddedTrigger(canvas, it, "LT", "ZL", NativeLibrary.ButtonType.BUTTON_ZL, dp, isOuter = false)
+            }
+            g.zrRect?.let {
+                drawHingeEmbeddedTrigger(canvas, it, "RT", "ZR", NativeLibrary.ButtonType.BUTTON_ZR, dp, isOuter = false)
+            }
 
             // 6. Physical Circle Pad
             drawCirclePad(canvas, g, dp)
@@ -657,12 +661,35 @@ class Fold3DSShellView @JvmOverloads constructor(
             hingeLinePaint
         )
 
-        // Left & right cylindrical hinge split grooves (authentic 3DS barrel seams)
-        val grooveLeft = g.viewWidth * 0.145f
-        val grooveRight = g.viewWidth * 0.855f
+        // Left & right cylindrical hinge split grooves framing the embedded trigger bays
+        val grooveLeft = if (!g.hideVirtualControls) {
+            ((g.zlRect?.right ?: g.lRect.right) + 5f * dp).coerceAtMost(g.viewWidth * 0.44f)
+        } else {
+            g.viewWidth * 0.145f
+        }
+        val grooveRight = if (!g.hideVirtualControls) {
+            ((g.zrRect?.left ?: g.rRect.left) - 5f * dp).coerceAtLeast(g.viewWidth * 0.56f)
+        } else {
+            g.viewWidth * 0.855f
+        }
         hingeLinePaint.strokeWidth = 1.6f * dp
         canvas.drawLine(grooveLeft, g.hingeRect.top, grooveLeft, g.hingeRect.bottom, hingeLinePaint)
         canvas.drawLine(grooveRight, g.hingeRect.top, grooveRight, g.hingeRect.bottom, hingeLinePaint)
+
+        // Subtle recessed center LED capsule on hinge barrel when triggers flank left/right
+        if (!g.hideVirtualControls && (grooveRight - grooveLeft) > 36f * dp) {
+            val midHalfW = ((grooveRight - grooveLeft) * 0.28f).coerceIn(16f * dp, 34f * dp)
+            val midHalfH = (g.hingeRect.height() * 0.22f).coerceIn(4f * dp, 8f * dp)
+            tempRect.set(
+                g.viewWidth * 0.5f - midHalfW,
+                g.hingeRect.centerY() - midHalfH,
+                g.viewWidth * 0.5f + midHalfW,
+                g.hingeRect.centerY() + midHalfH
+            )
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(72, Color.red(skin.hingeShadowColor), Color.green(skin.hingeShadowColor), Color.blue(skin.hingeShadowColor))
+            canvas.drawRoundRect(tempRect, midHalfH, midHalfH, fillPaint)
+        }
 
         // Glowing Power (emerald) & Wi-Fi (cyan) micro-LEDs
         drawLed(canvas, g.powerLedCenter.x, g.powerLedCenter.y, g.ledRadius, Color.parseColor("#2BE86D"))
@@ -690,38 +717,103 @@ class Fold3DSShellView @JvmOverloads constructor(
     }
 
     /**
-     * Minimal, non-skeuomorphic upper-corner frosted touch pads for L / R (and optional ZL / ZR),
-     * matching the user's explicit request to keep upper shoulder pads clean and lightweight.
+     * Machined cylindrical shoulder trigger recessed directly INSIDE the 3DS hinge barrel
+     * (`L`, `LT/ZL`, `RT/ZR`, `R`), with recessed housing pocket, hinge-matched metallic sheen,
+     * inward mechanical sink animation, and aqua edge highlight when pressed.
      */
-    private fun drawShoulderPad(
+    private fun drawHingeEmbeddedTrigger(
         canvas: Canvas,
         rect: RectF,
-        label: String,
+        primaryLabel: String,
+        secondaryLabel: String?,
         buttonId: Int,
-        dp: Float
+        dp: Float,
+        isOuter: Boolean
     ) {
         val press = buttonAnim[buttonId] ?: 0f
-        val inset = press * 1.8f * dp
+        val outerR = (rect.height() * 0.42f).coerceAtMost(14f * dp)
+
+        // 1. Dark recessed slot carved into the hinge barrel
+        tempRect.set(
+            rect.left - 1.3f * dp,
+            rect.top - 1.3f * dp,
+            rect.right + 1.3f * dp,
+            rect.bottom + 1.3f * dp
+        )
+        fillPaint.shader = null
+        fillPaint.color = skin.hingeGrooveColor
+        canvas.drawRoundRect(tempRect, outerR + 1.3f * dp, outerR + 1.3f * dp, fillPaint)
+
+        // 2. Soft luminous accent rim glow when depressed
+        if (press > 0.03f) {
+            strokePaint.strokeWidth = 2.0f * dp
+            strokePaint.color = Color.argb(
+                (press * 175f).toInt(),
+                Color.red(skin.homeAccentColor),
+                Color.green(skin.homeAccentColor),
+                Color.blue(skin.homeAccentColor)
+            )
+            canvas.drawRoundRect(tempRect, outerR + 1.3f * dp, outerR + 1.3f * dp, strokePaint)
+        }
+
+        // 3. Recessed mechanical paddle cap matching cylindrical hinge curvature
+        val inset = press * 1.4f * dp
+        val sinkY = press * 1.1f * dp
         tempRect.set(
             rect.left + inset,
-            rect.top + inset,
+            rect.top + inset * 0.5f + sinkY,
             rect.right - inset,
-            rect.bottom - inset
+            rect.bottom - inset * 0.5f + sinkY * 0.4f
         )
-        val corner = (tempRect.height() * 0.34f).coerceAtMost(18f * dp)
+        val capR = (tempRect.height() * 0.40f).coerceAtMost(13f * dp)
 
+        val idleTop = if (isOuter) skin.buttonCapTopColor else skin.smallPillTopColor
+        val idleMid = if (isOuter) skin.hingeHighlightColor else skin.hingeTopColor
+        val idleBot = if (isOuter) skin.smallPillBottomColor else skin.hingeShadowColor
+        val topC = blendColors(idleTop, skin.shoulderActiveFill, press * 0.82f)
+        val midC = blendColors(idleMid, skin.shoulderActiveFill, press * 0.90f)
+        val botC = blendColors(idleBot, darken(skin.homeAccentColor, 0.28f), press * 0.85f)
+
+        fillPaint.shader = LinearGradient(
+            tempRect.left,
+            tempRect.top,
+            tempRect.left,
+            tempRect.bottom,
+            intArrayOf(topC, midC, botC),
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(tempRect, capR, capR, fillPaint)
+
+        // Subtle metallic bevel edge + upper specular ridge
         fillPaint.shader = null
-        fillPaint.color = blendColors(skin.shoulderIdleFill, skin.shoulderActiveFill, press)
-        canvas.drawRoundRect(tempRect, corner, corner, fillPaint)
+        strokePaint.strokeWidth = (1.0f + 0.5f * press) * dp
+        strokePaint.color = blendColors(skin.bodyEdgeHighlight, skin.shoulderActiveBorder, press)
+        canvas.drawRoundRect(tempRect, capR, capR, strokePaint)
 
-        strokePaint.strokeWidth = (1.1f + 0.6f * press) * dp
-        strokePaint.color = blendColors(skin.shoulderIdleBorder, skin.shoulderActiveBorder, press)
-        canvas.drawRoundRect(tempRect, corner, corner, strokePaint)
-
-        labelPaint.color = blendColors(skin.shoulderIdleText, skin.shoulderActiveText, press)
-        labelPaint.textSize = (tempRect.height() * 0.42f).coerceIn(13f * dp, 21f * dp)
-        val textY = tempRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) * 0.5f
-        canvas.drawText(label, tempRect.centerX(), textY, labelPaint)
+        // 4. Crisp engraved label: `L` / `R` or `LT · ZL` / `RT · ZR`
+        val txtColor = blendColors(skin.labelMutedColor, Color.WHITE, press)
+        if (secondaryLabel != null && tempRect.width() >= 54f * dp) {
+            labelPaint.color = txtColor
+            labelPaint.textSize = (tempRect.height() * 0.44f).coerceIn(10.5f * dp, 14.5f * dp)
+            microLabelPaint.color = Color.argb(
+                if (press > 0.2f) 225 else 175,
+                Color.red(txtColor),
+                Color.green(txtColor),
+                Color.blue(txtColor)
+            )
+            microLabelPaint.textSize = (tempRect.height() * 0.30f).coerceIn(7.5f * dp, 10.5f * dp)
+            val mainY = tempRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) * 0.5f
+            val subY = tempRect.centerY() - (microLabelPaint.descent() + microLabelPaint.ascent()) * 0.5f
+            val offset = tempRect.width() * 0.16f
+            canvas.drawText(primaryLabel, tempRect.centerX() - offset * 0.85f, mainY, labelPaint)
+            canvas.drawText(secondaryLabel, tempRect.centerX() + offset * 1.15f, subY, microLabelPaint)
+        } else {
+            labelPaint.color = txtColor
+            labelPaint.textSize = (tempRect.height() * 0.48f).coerceIn(11.5f * dp, 16.5f * dp)
+            val textY = tempRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) * 0.5f
+            canvas.drawText(primaryLabel, tempRect.centerX(), textY, labelPaint)
+        }
     }
 
     private fun drawCirclePad(canvas: Canvas, g: Fold3DSGeometry, dp: Float) {
@@ -1227,26 +1319,28 @@ class Fold3DSShellView @JvmOverloads constructor(
             return true
         }
 
-        // 3. Hinge-level L / R / ZL / ZR
-        if (containsWithSlop(g.lRect, x, y, 8f * dp)) {
+        // 3. Hinge-embedded L / LT(ZL) / RT(ZR) / R triggers (tight horizontal slop so L/LT never bleed, generous vertical slop)
+        val trigSlopX = 2.5f * dp
+        val trigSlopY = 10f * dp
+        if (containsWithSlopXY(g.lRect, x, y, trigSlopX, trigSlopY)) {
             activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.TRIGGER_L)
             setButtonState(NativeLibrary.ButtonType.TRIGGER_L, pressed = true, withHaptic = true)
             return true
         }
-        if (containsWithSlop(g.rRect, x, y, 8f * dp)) {
+        if (containsWithSlopXY(g.rRect, x, y, trigSlopX, trigSlopY)) {
             activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.TRIGGER_R)
             setButtonState(NativeLibrary.ButtonType.TRIGGER_R, pressed = true, withHaptic = true)
             return true
         }
         g.zlRect?.let {
-            if (containsWithSlop(it, x, y, 6f * dp)) {
+            if (containsWithSlopXY(it, x, y, trigSlopX, trigSlopY)) {
                 activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_ZL)
                 setButtonState(NativeLibrary.ButtonType.BUTTON_ZL, pressed = true, withHaptic = true)
                 return true
             }
         }
         g.zrRect?.let {
-            if (containsWithSlop(it, x, y, 6f * dp)) {
+            if (containsWithSlopXY(it, x, y, trigSlopX, trigSlopY)) {
                 activePointers[pointerId] = PointerBinding(PointerRole.SIMPLE_BUTTON, NativeLibrary.ButtonType.BUTTON_ZR)
                 setButtonState(NativeLibrary.ButtonType.BUTTON_ZR, pressed = true, withHaptic = true)
                 return true
@@ -1542,6 +1636,10 @@ class Fold3DSShellView @JvmOverloads constructor(
     private fun containsWithSlop(rect: RectF, x: Float, y: Float, slop: Float): Boolean =
         x >= rect.left - slop && x <= rect.right + slop &&
             y >= rect.top - slop && y <= rect.bottom + slop
+
+    private fun containsWithSlopXY(rect: RectF, x: Float, y: Float, slopX: Float, slopY: Float): Boolean =
+        x >= rect.left - slopX && x <= rect.right + slopX &&
+            y >= rect.top - slopY && y <= rect.bottom + slopY
 
     // ==================== SMOOTH SPRING ANIMATION LOOP ====================
 

@@ -53,6 +53,7 @@ object Fold3DSPreferences {
     const val FILTER_ALL = 0
     const val FILTER_GAMES = 1
     const val FILTER_SYSTEM = 2
+    const val FILTER_TOOLS = 3
 
     const val SORT_RECENT = 0
     const val SORT_TITLE = 1
@@ -153,7 +154,7 @@ object Fold3DSPreferences {
     }
 
     fun isShowZlZr(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_SHOW_ZL_ZR, false)
+        prefs(context).getBoolean(KEY_SHOW_ZL_ZR, true)
 
     fun setShowZlZr(context: Context, show: Boolean) {
         prefs(context).edit { putBoolean(KEY_SHOW_ZL_ZR, show) }

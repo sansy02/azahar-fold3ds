@@ -1247,7 +1247,8 @@
     <string name="fold3ds_top_hints">A Open · B Jump Start · X Zoom 1–6 · Y Options · Y+D-Pad Shot · Blow/Tap Top Spin</string>
     <string name="fold3ds_tab_all">All</string>
     <string name="fold3ds_tab_games">Games</string>
-    <string name="fold3ds_tab_system">System</string>
+    <string name="fold3ds_tab_system">3DS OS</string>
+    <string name="fold3ds_tab_tools">Tools</string>
     <string name="fold3ds_refresh_library">Refresh library</string>
     <string name="fold3ds_refreshing_library">Refreshing game library…</string>
     <string name="fold3ds_action_launch">Launch</string>
@@ -1269,8 +1270,8 @@
     <string name="fold3ds_insert_cartridge">Insert as Game Card</string>
     <string name="fold3ds_eject_cartridge">Eject Game Card</string>
 
-    <string name="fold3ds_applet_azahar_settings">Azahar RF Settings</string>
-    <string name="fold3ds_applet_azahar_settings_desc">Configure Snapdragon Vulkan renderer, upscaling, audio, and system options</string>
+    <string name="fold3ds_applet_azahar_settings">Azahar Settings</string>
+    <string name="fold3ds_applet_azahar_settings_desc">Open original Azahar-RF settings directly (Vulkan, upscaling, audio, controls)</string>
     <string name="fold3ds_applet_download_sys">Download 3DS System Files</string>
     <string name="fold3ds_applet_download_sys_desc">Download official Nintendo 3DS system files directly from NUS</string>
     <string name="fold3ds_applet_shell_settings">3DS Shell &amp; Haptics</string>
@@ -1302,8 +1303,8 @@
     <string name="fold3ds_orient_landscape">Landscape Clamshell</string>
     <string name="fold3ds_settings_controls_section">Shell Controls &amp; Triggers</string>
     <string name="fold3ds_settings_show_c_stick">Show New 3DS C-Stick Nub</string>
-    <string name="fold3ds_settings_show_zl_zr">Show ZL / ZR Pads Above Hinge L/R</string>
-    <string name="fold3ds_settings_shoulder_scale">Hinge L/R Touch Zone Size: %1$d%%</string>
+    <string name="fold3ds_settings_show_zl_zr">Embed LT / RT (ZL / ZR) Triggers in Hinge</string>
+    <string name="fold3ds_settings_shoulder_scale">Hinge Trigger Bar Size: %1$d%%</string>
     <string name="fold3ds_settings_controls_scale">Physical Controls Scale: %1$d%%</string>
     <string name="fold3ds_settings_haptics_section">Linear Motor Tactile Haptics</string>
     <string name="fold3ds_settings_haptic_enable">Enable Tactile Button Haptics</string>
@@ -1755,5 +1756,20 @@
     <string name="fold3ds_app_nintendo_zone">Nintendo Zone</string>
     <string name="fold3ds_app_nintendo_zone_desc">3DS guides, wikis &amp; hotspot portals</string>
     <string name="fold3ds_app_miiverse">Miiverse</string>
+    <string name="fold3ds_app_real_home_menu">Original 3DS HOME</string>
+    <string name="fold3ds_app_real_home_menu_desc">Boot the real emulated Nintendo 3DS HOME Menu (4x HD)</string>
+    <string name="fold3ds_app_system_settings_3ds">System Settings</string>
+    <string name="fold3ds_app_system_settings_3ds_desc">Original Nintendo 3DS System Settings firmware</string>
+    <string name="fold3ds_quick_real_3ds_pill">3DS OS</string>
+    <string name="fold3ds_quick_azahar_pill">⚙ Settings</string>
+    <string name="fold3ds_pill_official_3ds">Original 3DS</string>
+    <string name="fold3ds_pill_download_nus">Download NUS</string>
+    <string name="fold3ds_pill_azahar_native">Native Settings</string>
+    <string name="fold3ds_pill_builtin_fallback">Built-in · NUS Optional</string>
+    <string name="fold3ds_launch_real_home_option">🏠 Launch Original 3DS HOME (%1$s · 4×)</string>
+    <string name="fold3ds_real_home_need_nus_toast">Official 3DS system files not found — opening NUS downloader…</string>
+    <string name="fold3ds_real_sysset_need_nus_msg">Official Nintendo 3DS System Settings firmware is not installed yet. Download official 3DS system files (NUS) to enter the real 3DS System Settings interface, or open original Azahar Settings directly.</string>
+    <string name="fold3ds_option_launch_official_3ds">🎮 Launch Original 3DS Firmware (Default)</string>
+    <string name="fold3ds_option_open_builtin">📱 Open Built-in Offline Edition</string>
 
 </resources>

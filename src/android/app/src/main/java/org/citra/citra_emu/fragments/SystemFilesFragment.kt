@@ -40,7 +40,7 @@ import org.citra.citra_emu.databinding.DialogSoftwareKeyboardBinding
 import org.citra.citra_emu.databinding.FragmentSystemFilesBinding
 import org.citra.citra_emu.features.settings.SettingKeys
 import org.citra.citra_emu.features.settings.model.CitraSettings
-import org.citra.citra_emu.fold3ds.Fold3DSPreferences
+import org.citra.citra_emu.fold3ds.Fold3DSHomeMenuHelper
 import org.citra.citra_emu.model.Game
 import org.citra.citra_emu.utils.SystemSaveGame
 import org.citra.citra_emu.viewmodel.GamesViewModel
@@ -326,23 +326,24 @@ class SystemFilesFragment : Fragment() {
             }
         }
 
-        if (Fold3DSPreferences.isFrontendEnabled(requireContext())) {
-            // Unified Azahar Fold 3DS OS replaces Nintendo's raw HOME Menu screen;
-            // downloaded system apps (Mii Maker, AR Games, Face Raiders, etc.) appear directly on desktop.
-            binding.systemRegionStart.visibility = View.GONE
-            binding.buttonStartHomeMenu.visibility = View.GONE
-        } else {
-            populateHomeMenuOptions()
-            binding.buttonStartHomeMenu.setOnClickListener {
-                val menuPath = homeMenuMap[binding.dropdownSystemRegionStart.text.toString()]!!
-                val menu = Game(
+        populateHomeMenuOptions()
+        binding.buttonStartHomeMenu.setOnClickListener {
+            val selectedLabel = binding.dropdownSystemRegionStart.text.toString()
+            val menuPath = homeMenuMap[selectedLabel] ?: return@setOnClickListener
+            val installed = Fold3DSHomeMenuHelper.findAllInstalledHomeMenus(requireContext())
+                .firstOrNull { it.path == menuPath }
+            val menu = if (installed != null) {
+                Fold3DSHomeMenuHelper.applyHomeMenuLaunchDefaults(requireContext(), installed)
+                Fold3DSHomeMenuHelper.createHomeMenuGame(requireContext(), installed)
+            } else {
+                Game(
                     title = getString(R.string.home_menu),
                     path = menuPath,
                     filename = ""
                 )
-                val action = HomeNavigationDirections.actionGlobalEmulationActivity(menu)
-                binding.root.findNavController().navigate(action)
             }
+            val action = HomeNavigationDirections.actionGlobalEmulationActivity(menu)
+            binding.root.findNavController().navigate(action)
         }
     }
 
@@ -367,7 +368,10 @@ class SystemFilesFragment : Fragment() {
                     availableMenus.keys.toList()
                 )
             )
-            binding.dropdownSystemRegionStart.setText(availableMenus.keys.first(), false)
+            val preferred = availableMenus.keys.firstOrNull {
+                it.contains("CHN") || it.contains("简体") || it.contains("TWN") || it.contains("繁")
+            } ?: availableMenus.keys.first()
+            binding.dropdownSystemRegionStart.setText(preferred, false)
         }
     }
 }

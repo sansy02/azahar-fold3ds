@@ -40,7 +40,10 @@ sealed class Fold3DSHomeItem {
         override val stableId: String = placed.instanceId
     }
 
-    data class AppletTile(val kind: AppletKind) : Fold3DSHomeItem() {
+    data class AppletTile(
+        val kind: AppletKind,
+        val officialGame: Game? = null
+    ) : Fold3DSHomeItem() {
         override val stableId: String = "applet:${kind.name}"
     }
 
@@ -57,13 +60,29 @@ sealed class Fold3DSHomeItem {
         val bgStartColor: Int,
         val bgEndColor: Int
     ) {
+        REAL_HOME_MENU(
+            titleRes = R.string.fold3ds_app_real_home_menu,
+            subtitleRes = R.string.fold3ds_app_real_home_menu_desc,
+            iconRes = R.drawable.ic_home,
+            badgeText = "3DS",
+            bgStartColor = Color.parseColor("#38BDF8"),
+            bgEndColor = Color.parseColor("#0284C7")
+        ),
+        SYSTEM_SETTINGS_3DS(
+            titleRes = R.string.fold3ds_app_system_settings_3ds,
+            subtitleRes = R.string.fold3ds_app_system_settings_3ds_desc,
+            iconRes = R.drawable.ic_system_settings,
+            badgeText = "SYS",
+            bgStartColor = Color.parseColor("#CBD5E1"),
+            bgEndColor = Color.parseColor("#64748B")
+        ),
         AZAHAR_SETTINGS(
             titleRes = R.string.fold3ds_applet_azahar_settings,
             subtitleRes = R.string.fold3ds_applet_azahar_settings_desc,
             iconRes = R.drawable.ic_settings,
             badgeText = "RF",
-            bgStartColor = Color.parseColor("#3B82F6"),
-            bgEndColor = Color.parseColor("#1D4ED8")
+            bgStartColor = Color.parseColor("#FB923C"),
+            bgEndColor = Color.parseColor("#EA580C")
         ),
         DOWNLOAD_SYSTEM_FILES(
             titleRes = R.string.fold3ds_applet_download_sys,

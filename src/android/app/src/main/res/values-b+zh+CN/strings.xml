@@ -845,7 +845,8 @@
     <string name="fold3ds_top_hints">Ⓐ 打开 · Ⓑ 回首位 · Ⓧ 1~6排缩放 · Ⓨ 选项 · Y+方向键 截屏 · 吹气/点上屏旋转</string>
     <string name="fold3ds_tab_all">全部</string>
     <string name="fold3ds_tab_games">游戏</string>
-    <string name="fold3ds_tab_system">系统与工具</string>
+    <string name="fold3ds_tab_system">原版系统</string>
+    <string name="fold3ds_tab_tools">工具</string>
     <string name="fold3ds_refresh_library">刷新游戏库</string>
     <string name="fold3ds_refreshing_library">正在刷新 3DS 游戏与系统列表…</string>
     <string name="fold3ds_action_launch">启动游玩</string>
@@ -867,8 +868,8 @@
     <string name="fold3ds_insert_cartridge">插入为卡带（供真实 3DS 主菜单识别）</string>
     <string name="fold3ds_eject_cartridge">弹出当前卡带</string>
 
-    <string name="fold3ds_applet_azahar_settings">本体设置</string>
-    <string name="fold3ds_applet_azahar_settings_desc">配置骁龙 Vulkan 优化、下屏独立分辨率、超采样、音频与语言</string>
+    <string name="fold3ds_applet_azahar_settings">Azahar 原版设置</string>
+    <string name="fold3ds_applet_azahar_settings_desc">直接打开 Azahar-RF 原版设置界面（图形、分辨率、音频、手柄与系统）</string>
     <string name="fold3ds_applet_download_sys">官方中文系统</string>
     <string name="fold3ds_applet_download_sys_desc">下载或管理官方 3DS 系统文件（默认 CHN 简体中文）及原生系统应用</string>
     <string name="fold3ds_applet_shell_settings">主题与外壳</string>
@@ -900,8 +901,8 @@
     <string name="fold3ds_orient_landscape">横屏翻盖</string>
     <string name="fold3ds_settings_controls_section">虚拟实体按键调校</string>
     <string name="fold3ds_settings_show_c_stick">显示 New 3DS 右侧 C-Stick 小摇杆</string>
-    <string name="fold3ds_settings_show_zl_zr">在转轴 L/R 上方显示 ZL / ZR 扩展区</string>
-    <string name="fold3ds_settings_shoulder_scale">转轴 L/R 触控区大小：%1$d%%</string>
+    <string name="fold3ds_settings_show_zl_zr">在转轴内嵌入 LT / RT（ZL / ZR）肩键</string>
+    <string name="fold3ds_settings_shoulder_scale">转轴 L/LT/RT/R 肩键尺寸：%1$d%%</string>
     <string name="fold3ds_settings_controls_scale">机身实体按键缩放：%1$d%%</string>
     <string name="fold3ds_settings_haptics_section">Z Fold7 线性马达触感调校</string>
     <string name="fold3ds_settings_haptic_enable">开启真实按键触感震动</string>
@@ -1353,5 +1354,20 @@
     <string name="fold3ds_app_nintendo_zone">任天堂区域</string>
     <string name="fold3ds_app_nintendo_zone_desc">3DS 经典游戏攻略百科与内置浏览器直达门户</string>
     <string name="fold3ds_app_miiverse">Miiverse</string>
+    <string name="fold3ds_app_real_home_menu">原版 3DS 主菜单</string>
+    <string name="fold3ds_app_real_home_menu_desc">直接启动真正的原版任天堂 3DS 主菜单系统（默认 4× 高清中文）</string>
+    <string name="fold3ds_app_system_settings_3ds">本体设定</string>
+    <string name="fold3ds_app_system_settings_3ds_desc">直接进入原版任天堂 3DS 系统本体设定界面</string>
+    <string name="fold3ds_quick_real_3ds_pill">原版3DS</string>
+    <string name="fold3ds_quick_azahar_pill">⚙ 设置</string>
+    <string name="fold3ds_pill_official_3ds">原版 3DS</string>
+    <string name="fold3ds_pill_download_nus">点此下载原版系统</string>
+    <string name="fold3ds_pill_azahar_native">原版界面</string>
+    <string name="fold3ds_pill_builtin_fallback">内置版 · 可下原版</string>
+    <string name="fold3ds_launch_real_home_option">🏠 启动原版 3DS 主菜单（%1$s · 4×）</string>
+    <string name="fold3ds_real_home_need_nus_toast">尚未下载官方 3DS 系统文件，正在打开 NUS 下载页…</string>
+    <string name="fold3ds_real_sysset_need_nus_msg">尚未安装官方 3DS「本体设定」系统文件。下载官方系统文件（NUS）后即可直接进入原版 3DS 本体设定界面，或先打开 Azahar 原版设置。</string>
+    <string name="fold3ds_option_launch_official_3ds">🎮 启动原版 3DS 固件（默认）</string>
+    <string name="fold3ds_option_open_builtin">📱 打开离线内置版</string>
 
     </resources>

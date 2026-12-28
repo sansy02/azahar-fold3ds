@@ -59,7 +59,9 @@ object Fold3DSIconRenderer {
         val c = Canvas(bmp)
         val s = SIZE.toFloat()
         when (kind) {
-            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> drawSystemSettingsIcon(c, s)
+            Fold3DSHomeItem.AppletKind.REAL_HOME_MENU -> drawRealHomeMenuIcon(c, s)
+            Fold3DSHomeItem.AppletKind.SYSTEM_SETTINGS_3DS -> drawSystemSettingsIcon(c, s)
+            Fold3DSHomeItem.AppletKind.AZAHAR_SETTINGS -> drawAzaharSettingsIcon(c, s)
             Fold3DSHomeItem.AppletKind.CAMERA_3DS -> drawCameraIcon(c, s)
             Fold3DSHomeItem.AppletKind.SOUND_3DS -> drawSoundParakeetIcon(c, s)
             Fold3DSHomeItem.AppletKind.SHELL_AND_HAPTICS -> drawMini3DSConsoleIcon(c, s)
@@ -689,5 +691,62 @@ object Fold3DSIconRenderer {
             lineTo(s * 0.64f, s * 0.84f); lineTo(s * 0.36f, s * 0.84f); close()
         }
         c.drawPath(stand, p)
+    }
+
+    /** Iconic glossy Original Nintendo 3DS HOME Menu tile: sky-blue 3DS clamshell silhouette + HOME house! */
+    private fun drawRealHomeMenuIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#38BDF8"), Color.parseColor("#0284C7"), Color.parseColor("#7DD3FC"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Top screen panel
+        p.color = Color.WHITE
+        c.drawRoundRect(RectF(s * 0.22f, s * 0.16f, s * 0.78f, s * 0.46f), s * 0.06f, s * 0.06f, p)
+        p.color = Color.parseColor("#0C4A6E")
+        c.drawRoundRect(RectF(s * 0.26f, s * 0.20f, s * 0.74f, s * 0.42f), s * 0.03f, s * 0.03f, p)
+        // Tiny 3DS red-white "3DS" accent bar inside top screen
+        p.color = Color.parseColor("#EF4444")
+        c.drawRoundRect(RectF(s * 0.32f, s * 0.27f, s * 0.45f, s * 0.35f), s * 0.02f, s * 0.02f, p)
+        p.color = Color.parseColor("#38BDF8")
+        c.drawRoundRect(RectF(s * 0.48f, s * 0.27f, s * 0.68f, s * 0.35f), s * 0.02f, s * 0.02f, p)
+        // Hinge divider
+        p.color = Color.parseColor("#BAE6FD")
+        c.drawRoundRect(RectF(s * 0.20f, s * 0.48f, s * 0.80f, s * 0.53f), s * 0.025f, s * 0.025f, p)
+        // Bottom screen with iconic 3DS HOME house emblem
+        p.color = Color.WHITE
+        c.drawRoundRect(RectF(s * 0.26f, s * 0.55f, s * 0.74f, s * 0.84f), s * 0.06f, s * 0.06f, p)
+        val house = Path().apply {
+            moveTo(s * 0.50f, s * 0.60f)
+            lineTo(s * 0.64f, s * 0.70f)
+            lineTo(s * 0.60f, s * 0.70f)
+            lineTo(s * 0.60f, s * 0.79f)
+            lineTo(s * 0.40f, s * 0.79f)
+            lineTo(s * 0.40f, s * 0.70f)
+            lineTo(s * 0.36f, s * 0.70f)
+            close()
+        }
+        p.color = Color.parseColor("#0284C7")
+        c.drawPath(house, p)
+    }
+
+    /** Sleek Azahar-RF tangerine-orange precision gear icon (visually distinct from 3DS silver wrench). */
+    private fun drawAzaharSettingsIcon(c: Canvas, s: Float) {
+        drawGlossyTileBase(c, s, Color.parseColor("#FB923C"), Color.parseColor("#EA580C"), Color.parseColor("#FED7AA"))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = s * 0.50f
+        val cy = s * 0.50f
+        // 8 crisp gear teeth
+        p.color = Color.WHITE
+        for (i in 0 until 8) {
+            c.save()
+            c.rotate(i * 45f, cx, cy)
+            c.drawRoundRect(RectF(cx - s * 0.07f, cy - s * 0.34f, cx + s * 0.07f, cy - s * 0.18f), s * 0.03f, s * 0.03f, p)
+            c.restore()
+        }
+        // Main gear wheel
+        c.drawCircle(cx, cy, s * 0.24f, p)
+        // Inner orange core + crisp center pin
+        p.color = Color.parseColor("#EA580C")
+        c.drawCircle(cx, cy, s * 0.12f, p)
+        p.color = Color.parseColor("#FEF3C7")
+        c.drawCircle(cx, cy, s * 0.055f, p)
     }
 }

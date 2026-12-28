@@ -227,6 +227,30 @@ object Fold3DSHomeMenuHelper {
     }
 
     /**
+     * Prepares an official Nintendo 3DS system title (e.g. System Settings, Mii Maker, Camera,
+     * Sound, Activity Log, AR Games, Face Raiders) for direct launch: ensures Auto-Select region
+     * (-1) so CHN/TWN/JPN/USA NAND titles boot cleanly at the user's preferred HD resolution.
+     */
+    fun applySystemTitleLaunchDefaults(context: Context, game: Game) {
+        if (!DirectoryInitialization.areCitraDirectoriesReady()) return
+        try {
+            val settings = CitraSettings.activeSettings
+            if (settings.get(IntSetting.EMULATED_REGION) != -1) {
+                settings.setGlobal(IntSetting.EMULATED_REGION, -1)
+                SettingsFile.saveSetting(IntSetting.EMULATED_REGION, settings)
+            }
+            if (game.titleId != 0L && getPerGameResolutionScale(game.titleId) == 0) {
+                writeHomeMenuResolutionOverride(
+                    game.titleId,
+                    Fold3DSPreferences.getHomeMenuResolutionScale(context)
+                )
+            }
+        } catch (e: Throwable) {
+            Log.error("[Fold3DSHomeMenuHelper] Failed to prepare system title launch: ${e.message}")
+        }
+    }
+
+    /**
      * Writes [scale]x internal resolution to the per-app INI of [titleId] (where 1x = 4 quarters,
      * so 4x = 16 quarters -> `resolution_factor=4` on disk) and keeps bottom screen synced (`0`).
      */
@@ -339,6 +363,7 @@ object Fold3DSHomeMenuHelper {
         PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext).edit {
             putBoolean(CitraSettings.PREF_SHOW_HOME_APPS, true)
         }
+        Fold3DSNativeAppsCatalog.clearNandCache()
         // Automatically extract official Nintendo 3DS BGM tracks (.bcstm/.bcwav) from downloaded NAND!
         Fold3DSBgmEngine.extractOfficialBgmsAsync(context, forceRescan = true)
         val installed = findAllInstalledHomeMenus(context)
